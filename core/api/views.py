@@ -2232,6 +2232,43 @@ class TrabalhoFicheiroUploadView(APIView):
         )
 
 
+class ClienteTrabalhoFicheiroUploadView(APIView):
+    permission_classes = (IsClient,)
+
+    def post(self, request, pk):
+        work = get_object_or_404(
+            Trabalho.objects.filter(
+                encomenda__cliente__utilizador_id=request.user.pk,
+                encomenda__cliente__ativo=True,
+            ),
+            pk=pk,
+        )
+        serializer = TrabalhoFicheiroUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        file_record = store_work_file(
+            serializer.validated_data["ficheiro"],
+            work,
+            request.user,
+            visivel_cliente=True,
+        )
+
+        return Response(
+            {
+                "id": file_record.pk,
+                "nome": file_record.nome_original,
+                "categoria": file_record.categoria,
+                "tamanho_bytes": file_record.tamanho_bytes,
+                "visivel_cliente": file_record.visivel_cliente,
+                "enviado_em": file_record.enviado_em,
+                "url": (
+                    f"/api/v1/trabalhos/{work.pk}/"
+                    f"ficheiros/{file_record.pk}/download/"
+                ),
+            },
+            status=201,
+        )
+
+
 class TrabalhoFicheiroDownloadView(APIView):
     permission_classes = (HasLaboratoryProfile,)
 

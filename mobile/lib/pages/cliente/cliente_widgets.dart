@@ -205,6 +205,194 @@ class ClienteCabecalho extends StatelessWidget {
   }
 }
 
+class ClienteCabecalhoPortal extends StatelessWidget {
+  const ClienteCabecalhoPortal({
+    super.key,
+    required this.nomeCliente,
+    required this.notificacoesPorLer,
+    required this.onAbrirNotificacoes,
+    required this.onTerminarSessao,
+    this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 0),
+  });
+
+  final String nomeCliente;
+  final int notificacoesPorLer;
+  final VoidCallback onAbrirNotificacoes;
+  final VoidCallback onTerminarSessao;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding,
+      child: Column(
+        children: [
+          const Center(
+            child: Text(
+              'ESTGV • TECNOLOGIAS E DESIGN DE MULTIMÉDIA — PI4',
+              style: TextStyle(
+                color: AppColors.portalTextMuted,
+                fontSize: 10,
+                letterSpacing: 1.2,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.portalSurfaceDark,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.portalBorderSubtle),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Image.asset(
+                      'assets/images/LOGOTIPO PRÓTESE DENTÁRIA ICONE SEM FUNDO.png',
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.portalRoleBackground,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: AppColors.portalCyan.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: const Text(
+                    'MÉDICA DENTISTA',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppColors.portalCyan,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _ClienteCabecalhoAcao(
+                icone: Icons.notifications_none,
+                mostrarAlerta: notificacoesPorLer > 0,
+                onTap: onAbrirNotificacoes,
+              ),
+              const SizedBox(width: 8),
+              _ClienteCabecalhoAcao(
+                icone: Icons.logout,
+                onTap: onTerminarSessao,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.portalSurfaceDark,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.portalBorderFaint),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.lock_outline,
+                  size: 15,
+                  color: AppColors.portalTextMuted,
+                ),
+                const SizedBox(width: 8),
+                const Text(
+                  'Sessão autorizada',
+                  style: TextStyle(
+                    color: AppColors.portalTextMuted,
+                    fontSize: 12,
+                  ),
+                ),
+                const Spacer(),
+                Flexible(
+                  child: Text(
+                    nomeCliente,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      color: AppColors.portalTextPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ClienteCabecalhoAcao extends StatelessWidget {
+  const _ClienteCabecalhoAcao({
+    required this.icone,
+    required this.onTap,
+    this.mostrarAlerta = false,
+  });
+
+  final IconData icone;
+  final VoidCallback onTap;
+  final bool mostrarAlerta;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AppColors.portalSurfaceDark,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.portalBorderLight),
+            ),
+            child: Icon(icone, color: AppColors.portalTextSecondary, size: 20),
+          ),
+          if (mostrarAlerta)
+            Positioned(
+              top: 6,
+              right: 7,
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: AppColors.portalCyan,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Mensagem de erro com botão "Tentar de novo".
 class ClienteErro extends StatelessWidget {
   const ClienteErro({

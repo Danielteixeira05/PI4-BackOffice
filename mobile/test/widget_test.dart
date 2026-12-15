@@ -311,11 +311,20 @@ void main() {
         return http.Response(
           jsonEncode({
             'id': 7,
+            'encomenda': 184,
+            'cliente_nome': 'Clínica Exemplo',
+            'criado_em': '2026-10-01T10:00:00Z',
             'paciente_nome': 'Ana Silva',
-            'tipo_trabalho_nome': 'Coroa',
-            'estado': 'Em Prova',
+            'tipo_trabalho_nome': 'Coroa Dissilicato',
+            'natureza': 'Digital',
+            'observacoes': 'Médico responsável indicado: Dr. Tomás Reis',
+            'materiais': ['Dissilicato de litio'],
+            'dentes': [11, 21],
+            'data_proxima_consulta': '2026-10-15',
+            'estado': 'Em Processamento',
           }),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
       if (request.url.path == '/api/v1/trabalhos/7/partilhado/') {
@@ -345,6 +354,34 @@ void main() {
           headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
+      if (request.url.path == '/api/v1/cliente/mensagens/') {
+        if (request.method == 'GET') {
+          return http.Response(
+            jsonEncode([]),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        expect(jsonDecode(request.body), {
+          'trabalho_id': 7,
+          'conteudo': 'Preciso de uma atualização.',
+        });
+        return http.Response(
+          jsonEncode({
+            'id': 16,
+            'remetente_id': 12,
+            'remetente_email': 'cliente@example.com',
+            'destinatario_id': 1,
+            'destinatario_email': 'admin@example.com',
+            'trabalho_id': 7,
+            'conteudo': 'Preciso de uma atualização.',
+            'enviada_em': '2026-12-15T10:00:00Z',
+            'lida_em': null,
+          }),
+          201,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
       fail('Pedido inesperado: ${request.method} ${request.url}');
     });
     addTearDown(client.close);
@@ -361,12 +398,30 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.text('#PT-2026-184'), findsOneWidget);
+    expect(find.text('Dr. Tomás Reis'), findsOneWidget);
+    expect(find.text('15/10/2026'), findsOneWidget);
+    expect(find.text('11, 21'), findsOneWidget);
+    expect(find.text('Dissilicato de litio'), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, -1600));
     await tester.pumpAndSettle();
 
-    expect(find.text('Notas e ficheiros partilhados'), findsOneWidget);
+    expect(find.text('Informação partilhada'), findsOneWidget);
     expect(find.text('A peça está pronta para levantamento.'), findsOneWidget);
     expect(find.text('scan.stl'), findsOneWidget);
     expect(find.text('Guardar'), findsOneWidget);
+    expect(find.text('Responder ao laboratório'), findsOneWidget);
+
+    await tester.enterText(
+      find.byType(TextField),
+      'Preciso de uma atualização.',
+    );
+    await tester.ensureVisible(find.text('Enviar nota'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enviar nota'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mensagem enviada ao laboratório.'), findsOneWidget);
+    expect(find.text('Preciso de uma atualização.'), findsOneWidget);
   });
 }

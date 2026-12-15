@@ -2649,6 +2649,61 @@ class WorkAccessApiTests(TransactionTestCase):
                 self.assertEqual(invalid_response.status_code, 400)
                 self.assertEqual(Encomenda.objects.count(), order_count)
 
+    def test_client_can_upload_a_work_file_only_to_its_own_work(self):
+        image_bytes = b"\x89PNG\r\n\x1a\nPNG content"
+        self.api.force_authenticate(user=self.client_one.utilizador)
+
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                response = self.api.post(
+                    f"/api/v1/trabalhos/{self.client_work.pk}/cliente/ficheiros/",
+                    {
+                        "ficheiro": SimpleUploadedFile(
+                            "fotografia.png",
+                            image_bytes,
+                            content_type="image/png",
+                        )
+                    },
+                    format="multipart",
+                )
+
+                self.assertEqual(response.status_code, 201)
+                file_record = Ficheiro.objects.get(pk=response.data["id"])
+                self.assertEqual(file_record.trabalho, self.client_work)
+                self.assertEqual(file_record.enviado_por, self.client_one.utilizador)
+                self.assertTrue(file_record.visivel_cliente)
+                self.assertTrue(default_storage.exists(file_record.chave_armazenamento))
+
+                shared_response = self.api.get(
+                    f"/api/v1/trabalhos/{self.client_work.pk}/partilhado/"
+                )
+                self.assertEqual(shared_response.status_code, 200)
+                self.assertEqual(
+                    [item["id"] for item in shared_response.data["ficheiros"]],
+                    [file_record.pk],
+                )
+                download_response = self.api.get(response.data["url"])
+                self.assertEqual(download_response.status_code, 200)
+                self.assertEqual(
+                    b"".join(download_response.streaming_content),
+                    image_bytes,
+                )
+                download_response.close()
+
+                self.api.force_authenticate(user=self.client_two.utilizador)
+                denied_response = self.api.post(
+                    f"/api/v1/trabalhos/{self.client_work.pk}/cliente/ficheiros/",
+                    {
+                        "ficheiro": SimpleUploadedFile(
+                            "outra.png",
+                            image_bytes,
+                            content_type="image/png",
+                        )
+                    },
+                    format="multipart",
+                )
+                self.assertEqual(denied_response.status_code, 404)
+
     def test_reception_acceptance_starts_the_pending_client_work(self):
         self.create_template_stage("Acabamento", 1)
         self.api.force_authenticate(user=self.client_one.utilizador)

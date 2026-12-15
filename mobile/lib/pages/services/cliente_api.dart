@@ -62,6 +62,44 @@ String? _lerMensagemErro(Object? valor) {
   return null;
 }
 
+List<int> _lerListaInteiros(Object? valor) {
+  if (valor == null) return const [];
+  if (valor is! List) {
+    throw const AuthApiException('A API devolveu uma lista inválida.');
+  }
+  return valor.map((item) {
+    final inteiro = _lerInteiro(item);
+    if (inteiro == null) {
+      throw const AuthApiException('A API devolveu um número inválido.');
+    }
+    return inteiro;
+  }).toList();
+}
+
+List<String> _lerListaTextos(Object? valor) {
+  if (valor == null) return const [];
+  if (valor is! List) {
+    throw const AuthApiException('A API devolveu uma lista inválida.');
+  }
+  return valor.map((item) {
+    final texto = _lerTexto(item);
+    if (texto == null) {
+      throw const AuthApiException('A API devolveu um texto inválido.');
+    }
+    return texto;
+  }).toList();
+}
+
+String? _lerMedicoResponsavel(String? observacoes) {
+  const prefixo = 'Médico responsável indicado:';
+  for (final linha in (observacoes ?? '').split('\n')) {
+    if (linha.toLowerCase().startsWith(prefixo.toLowerCase())) {
+      return _lerTexto(linha.substring(prefixo.length).trim());
+    }
+  }
+  return null;
+}
+
 /// Um trabalho (pedido) do cliente, tal como devolvido por GET trabalhos/.
 ///
 /// Nota: o campo `data_limite` vem da API mas NÃO é guardado no modelo,
@@ -76,6 +114,11 @@ class Trabalho {
     required this.estado,
     required this.dataProximaConsulta,
     required this.dataFinalizacao,
+    required this.clienteNome,
+    required this.materiais,
+    required this.dentes,
+    required this.observacoes,
+    required this.criadoEm,
   });
 
   final int id;
@@ -86,6 +129,13 @@ class Trabalho {
   final String estado;
   final DateTime? dataProximaConsulta;
   final DateTime? dataFinalizacao;
+  final String? clienteNome;
+  final List<String> materiais;
+  final List<int> dentes;
+  final String? observacoes;
+  final DateTime? criadoEm;
+
+  String? get medicoResponsavel => _lerMedicoResponsavel(observacoes);
 
   factory Trabalho.fromJson(Map<String, dynamic> json) {
     final id = _lerInteiro(json['id']);
@@ -101,6 +151,11 @@ class Trabalho {
       estado: _lerTexto(json['estado']) ?? 'desconhecido',
       dataProximaConsulta: _lerData(json['data_proxima_consulta']),
       dataFinalizacao: _lerData(json['data_finalizacao']),
+      clienteNome: _lerTexto(json['cliente_nome']),
+      materiais: _lerListaTextos(json['materiais']),
+      dentes: _lerListaInteiros(json['dentes']),
+      observacoes: _lerTexto(json['observacoes']),
+      criadoEm: _lerData(json['criado_em']),
     );
   }
 }
@@ -249,6 +304,45 @@ class Notificacao {
       trabalhoId: _lerInteiro(json['trabalho']),
       criadaEm: _lerData(json['criada_em']),
       lidaEm: _lerData(json['lida_em']),
+    );
+  }
+}
+
+class MensagemPortal {
+  const MensagemPortal({
+    required this.id,
+    required this.remetenteId,
+    required this.remetenteEmail,
+    required this.trabalhoId,
+    required this.conteudo,
+    required this.enviadaEm,
+  });
+
+  final int id;
+  final int remetenteId;
+  final String remetenteEmail;
+  final int? trabalhoId;
+  final String conteudo;
+  final DateTime? enviadaEm;
+
+  factory MensagemPortal.fromJson(Map<String, dynamic> json) {
+    final id = _lerInteiro(json['id']);
+    final remetenteId = _lerInteiro(json['remetente_id']);
+    final remetenteEmail = _lerTexto(json['remetente_email']);
+    final conteudo = _lerTexto(json['conteudo']);
+    if (id == null ||
+        remetenteId == null ||
+        remetenteEmail == null ||
+        conteudo == null) {
+      throw const AuthApiException('A API devolveu uma mensagem inválida.');
+    }
+    return MensagemPortal(
+      id: id,
+      remetenteId: remetenteId,
+      remetenteEmail: remetenteEmail,
+      trabalhoId: _lerInteiro(json['trabalho_id']),
+      conteudo: conteudo,
+      enviadaEm: _lerData(json['enviada_em']),
     );
   }
 }
@@ -476,6 +570,47 @@ class ClienteApi {
       ),
     );
     return ConteudoPartilhado.fromJson(_lerObjeto(response));
+  }
+
+  Future<List<MensagemPortal>> listarMensagens() async {
+    final mensagens = await _obterLista(_endpoint('cliente/mensagens/'));
+    return mensagens.map(MensagemPortal.fromJson).toList();
+  }
+
+  Future<MensagemPortal> enviarMensagemCliente({
+    required int trabalhoId,
+    required String conteudo,
+  }) async {
+    final response = await _send(
+      _client.post(
+        _endpoint('cliente/mensagens/'),
+        headers: {..._headers(), 'Content-Type': 'application/json'},
+        body: jsonEncode({'trabalho_id': trabalhoId, 'conteudo': conteudo}),
+      ),
+    );
+    return MensagemPortal.fromJson(_lerObjeto(response));
+  }
+
+  Future<void> enviarFicheiroTrabalho(
+    int trabalhoId,
+    AnexoPedido ficheiro,
+  ) async {
+    final request = http.MultipartRequest(
+      'POST',
+      _endpoint('trabalhos/$trabalhoId/cliente/ficheiros/'),
+    )..headers.addAll(_headers());
+    request.files.add(
+      http.MultipartFile.fromBytes(
+        'ficheiro',
+        ficheiro.bytes,
+        filename: ficheiro.nome,
+      ),
+    );
+    final response = await _send(
+      _client.send(request).then(http.Response.fromStream),
+      timeout: _uploadTimeout,
+    );
+    _verificarEstado(response);
   }
 
   /// Transfere um ficheiro partilhado, autenticando o cliente proprietário.

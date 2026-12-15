@@ -17,6 +17,7 @@ from .views import (
     ClientePortalProfileView,
     ClientePortalCatalogView,
     ClientePedidoCreateView,
+    ClienteTrabalhoFicheiroUploadView,
     ClienteMensagensView,
     ClienteMensagemReadView,
     AdminMensagensView,
@@ -88,6 +89,11 @@ urlpatterns = [
         "trabalhos/<int:pk>/ficheiros/",
         TrabalhoFicheiroUploadView.as_view(),
         name="trabalho-ficheiro-upload",
+    ),
+    path(
+        "trabalhos/<int:pk>/cliente/ficheiros/",
+        ClienteTrabalhoFicheiroUploadView.as_view(),
+        name="cliente-trabalho-ficheiro-upload",
     ),
     path(
         "trabalhos/<int:pk>/ficheiros/<int:file_id>/download/",

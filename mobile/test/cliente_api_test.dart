@@ -313,4 +313,90 @@ void main() {
       ),
     );
   });
+
+  test('loads and sends work messages and uploads a work attachment', () async {
+    final client = MockClient.streaming((request, bodyStream) async {
+      expect(request.headers['Authorization'], 'Bearer client-token');
+      if (request.method == 'GET') {
+        expect(request.url.path, '/api/v1/cliente/mensagens/');
+        return http.StreamedResponse(
+          Stream.value(
+            utf8.encode(
+              jsonEncode([
+                {
+                  'id': 44,
+                  'remetente_id': 12,
+                  'remetente_email': 'cliente@example.com',
+                  'destinatario_id': 3,
+                  'destinatario_email': 'admin@example.com',
+                  'trabalho_id': 7,
+                  'conteudo': 'Estado do trabalho?',
+                  'enviada_em': '2026-12-15T10:00:00Z',
+                  'lida_em': null,
+                },
+              ]),
+            ),
+          ),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+
+      if (request.url.path == '/api/v1/cliente/mensagens/') {
+        expect(jsonDecode(utf8.decode(await bodyStream.toBytes())), {
+          'trabalho_id': 7,
+          'conteudo': 'Preciso de uma atualização.',
+        });
+        return http.StreamedResponse(
+          Stream.value(
+            utf8.encode(
+              jsonEncode({
+                'id': 45,
+                'remetente_id': 12,
+                'remetente_email': 'cliente@example.com',
+                'destinatario_id': 3,
+                'destinatario_email': 'admin@example.com',
+                'trabalho_id': 7,
+                'conteudo': 'Preciso de uma atualização.',
+                'enviada_em': '2026-12-15T10:01:00Z',
+                'lida_em': null,
+              }),
+            ),
+          ),
+          201,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+
+      expect(request.url.path, '/api/v1/trabalhos/7/cliente/ficheiros/');
+      expect(request, isA<http.MultipartRequest>());
+      final multipart = request as http.MultipartRequest;
+      expect(multipart.files.single.field, 'ficheiro');
+      expect(multipart.files.single.filename, 'fotografia.png');
+      await bodyStream.toBytes();
+      return http.StreamedResponse(
+        Stream.value(utf8.encode('{"id":91}')),
+        201,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    addTearDown(client.close);
+    final api = ClienteApi(
+      client: client,
+      baseUri: Uri.parse('https://api.example.test/api/v1/'),
+    );
+
+    final mensagens = await api.listarMensagens();
+    final enviada = await api.enviarMensagemCliente(
+      trabalhoId: 7,
+      conteudo: 'Preciso de uma atualização.',
+    );
+    await api.enviarFicheiroTrabalho(
+      7,
+      AnexoPedido(nome: 'fotografia.png', bytes: Uint8List.fromList([1, 2, 3])),
+    );
+
+    expect(mensagens.single.trabalhoId, 7);
+    expect(enviada.conteudo, 'Preciso de uma atualização.');
+  });
 }
