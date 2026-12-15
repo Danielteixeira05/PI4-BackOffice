@@ -6,30 +6,67 @@
 
 {% block body %}
 <div class="role-portal-shell">
-    <aside class="portal-sidebar">
-        <a class="portal-brand" href="{% url 'core:collaborator_portal' %}">
-            <span class="portal-brand-mark" aria-hidden="true">D</span>
-            <span><strong>CATARINA DOMINGOS</strong><small>LABORATÓRIO · PRÓTESE DENTÁRIA</small></span>
-        </a>
-        <div class="portal-role-badge"><span aria-hidden="true">◈</span><span id="staff-role-name">COLABORADOR</span></div>
-        <nav class="portal-sidebar-nav" aria-label="Navegação do colaborador">
-            <button type="button" class="portal-nav-item active" data-staff-view-button="available">
-                <span aria-hidden="true">▦</span> Trabalho Disponível
-            </button>
-            <button type="button" class="portal-nav-item" data-staff-view-button="completed">
-                <span aria-hidden="true">▤</span> Trabalhos Realizados
-            </button>
-            <button type="button" class="portal-nav-item" data-staff-view-button="notes">
-                <span aria-hidden="true">▱</span> Notas da Equipa
-            </button>
-        </nav>
-        <div class="portal-sidebar-bottom">
-            <div class="portal-user-card">
-                <span class="portal-avatar" id="staff-avatar">CO</span>
-                <span><strong id="staff-user-name">A carregar…</strong><small id="staff-user-email"> </small></span>
+    <aside class="sidebar" aria-labelledby="staff-sidebar-title">
+        <div class="sidebar-body">
+            <a class="sidebar-brand" href="{% url 'core:collaborator_portal' %}" aria-label="Página inicial">
+                <img class="sidebar-brand-logo" src="{% static 'images/logo-protese-dentaria.png' %}" alt="">
+                <span class="sidebar-brand-copy">
+                    <span class="sidebar-brand-name">CATARINA<br>DOMINGOS</span>
+                    <span class="sidebar-brand-subtitle">LABORATÓRIO · PRÓTESE DENTÁRIA</span>
+                </span>
+            </a>
+            <div class="sidebar-role" id="staff-sidebar-title">
+                <svg class="sidebar-role-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="8" r="3.5"></circle>
+                    <path d="M4.5 20v-1a7.5 7.5 0 0 1 15 0v1"></path>
+                </svg>
+                <span id="staff-role-name">COLABORADOR</span>
             </div>
-            <button class="portal-logout" id="staff-logout" type="button">↗ <span>Terminar sessão</span></button>
-            <small class="portal-footer-note">TECNOLOGIAS E DESIGN<br>DE MULTIMÉDIA · PI4</small>
+            <nav class="sidebar-nav" aria-label="Navegação do colaborador">
+                <button type="button" class="sidebar-link active" data-staff-view-button="available" aria-current="page">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3.5 8h17v12h-17z"></path>
+                        <path d="M8 8V5.5h8V8m-4 0v4"></path>
+                        <path d="m9.5 12 2.5 2.5 2.5-2.5"></path>
+                    </svg>
+                    <span>Trabalho disponível</span>
+                </button>
+                <button type="button" class="sidebar-link" data-staff-view-button="completed">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <path d="m8 12 2.5 2.5L16 9"></path>
+                    </svg>
+                    <span>Trabalhos realizados</span>
+                </button>
+                <button type="button" class="sidebar-link" data-staff-view-button="notes">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M5 3.5h14v17H5z"></path>
+                        <path d="M8.5 8h7m-7 4h7m-7 4h4"></path>
+                    </svg>
+                    <span>Notas da equipa</span>
+                </button>
+            </nav>
+            <div class="sidebar-bottom">
+                <div class="sidebar-user">
+                    <span class="user-avatar" id="staff-avatar" aria-hidden="true">CO</span>
+                    <span class="user-details">
+                        <strong id="staff-user-name">A carregar…</strong>
+                        <span id="staff-user-email"> </span>
+                    </span>
+                </div>
+                <button class="sidebar-logout" id="staff-logout" type="button">
+                    <svg class="sidebar-logout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M10 17l5-5-5-5m5 5H3"></path>
+                        <path d="M13 4h6a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"></path>
+                    </svg>
+                    <span>Terminar sessão</span>
+                </button>
+            </div>
         </div>
     </aside>
 

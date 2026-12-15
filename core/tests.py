@@ -65,9 +65,21 @@ class DashboardTests(TestCase):
         self.assertEqual(collaborator_response.status_code, 200)
         self.assertContains(collaborator_response, "Execução e etapas")
         self.assertContains(collaborator_response, "/static/js/collaborator-portal.js")
+        self.assertContains(collaborator_response, 'class="sidebar-brand-logo"')
+        self.assertContains(collaborator_response, 'class="sidebar-role"')
+        self.assertEqual(collaborator_response.content.count(b'class="nav-icon"'), 3)
+        self.assertNotContains(collaborator_response, "ESTGV")
+        self.assertNotContains(collaborator_response, "TECNOLOGIAS E DESIGN DE MULTIMÉDIA")
         self.assertEqual(client_response.status_code, 200)
         self.assertContains(client_response, "Dados de Faturação")
         self.assertContains(client_response, "/static/js/client-portal.js")
+        self.assertContains(client_response, 'class="sidebar-brand-logo"')
+        self.assertContains(client_response, 'class="sidebar-role"')
+        self.assertEqual(client_response.content.count(b'class="nav-icon"'), 5)
+        self.assertContains(client_response, 'id="client-order-material-name"')
+        self.assertNotContains(client_response, 'id="client-order-material-select"')
+        self.assertNotContains(client_response, "ESTGV")
+        self.assertNotContains(client_response, "TECNOLOGIAS E DESIGN DE MULTIMÉDIA")
         self.assertEqual(
             client_response.content.count(b'data-client-view-button="new-order"'),
             2,
@@ -86,7 +98,8 @@ class DashboardTests(TestCase):
         self.assertContains(response, 'class="sidebar-role"')
         self.assertEqual(response.content.count(b'class="nav-icon"'), 10)
         self.assertNotContains(response, "nav-mark")
-        self.assertContains(response, "sidebar-attribution")
+        self.assertNotContains(response, "ESTGV")
+        self.assertNotContains(response, "TECNOLOGIAS E DESIGN DE MULTIMÉDIA")
         self.assertContains(response, 'href="/notificacoes/"')
         self.assertNotContains(response, 'href="/mensagens/"')
 
@@ -2437,6 +2450,7 @@ class WorkAccessApiTests(TransactionTestCase):
 
     def test_client_request_is_saved_pending_and_hidden_from_collaborator_until_acceptance(self):
         material = Material.objects.create(nome="Zircónia", ativo=True)
+        free_text_material_name = "Resina personalizada"
         template = self.create_template_stage("Fresagem", 1)
         self.api.force_authenticate(user=self.client_one.utilizador)
 
@@ -2449,6 +2463,7 @@ class WorkAccessApiTests(TransactionTestCase):
                 "paciente_sexo": "F",
                 "tipo_trabalho_id": self.work_type.pk,
                 "natureza": "Prótese fixa",
+                "materiais": [free_text_material_name],
                 "material_ids": [material.pk],
                 "dentes": [11, 21],
                 "cor": "A2",
@@ -2473,9 +2488,10 @@ class WorkAccessApiTests(TransactionTestCase):
         self.assertEqual(work.data_limite.isoformat(), "2027-01-10")
         self.assertEqual(work.data_proxima_consulta.isoformat(), "2027-01-15")
         self.assertEqual(work.observacoes, "[Urgente] Pedido de teste")
-        self.assertEqual(
+        free_text_material = Material.objects.get(nome=free_text_material_name)
+        self.assertCountEqual(
             list(TrabalhoMaterial.objects.filter(trabalho=work).values_list("material_id", flat=True)),
-            [material.pk],
+            [material.pk, free_text_material.pk],
         )
         self.assertEqual(
             list(TrabalhoDente.objects.filter(trabalho=work).values_list("numero_dente", flat=True)),
@@ -2511,7 +2527,10 @@ class WorkAccessApiTests(TransactionTestCase):
         )
         self.assertEqual(reception_work["tipo_trabalho"], "Coroa")
         self.assertEqual(reception_work["estado"], "Em Avaliação")
-        self.assertEqual(reception_work["materiais"], ["Zircónia"])
+        self.assertCountEqual(
+            reception_work["materiais"],
+            ["Zircónia", free_text_material_name],
+        )
         self.assertEqual(reception_work["dentes"], [11, 21])
         self.assertEqual(reception_work["data_limite"].isoformat(), "2027-01-10")
         self.assertEqual(reception_work["observacoes"], "[Urgente] Pedido de teste")

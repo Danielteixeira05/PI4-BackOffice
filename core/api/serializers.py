@@ -32,6 +32,20 @@ from core.models import (
 from .roles import get_user_permissions, get_user_role
 
 
+def validate_material_names(value):
+    if any(not material for material in value):
+        raise serializers.ValidationError("Indica nomes de materiais válidos.")
+
+    unique_materials = []
+    seen = set()
+    for material in value:
+        normalized = material.casefold()
+        if normalized not in seen:
+            unique_materials.append(material)
+            seen.add(normalized)
+    return unique_materials
+
+
 class TokenObtainSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True, trim_whitespace=False)
@@ -1006,8 +1020,14 @@ class ClientePedidoCreateSerializer(serializers.Serializer):
         queryset=TipoTrabalho.objects.filter(ativo=True),
     )
     natureza = serializers.CharField(max_length=100, trim_whitespace=True)
+    materiais = serializers.ListField(
+        child=serializers.CharField(max_length=150, trim_whitespace=True),
+        required=False,
+        allow_empty=True,
+        max_length=20,
+    )
     material_ids = serializers.PrimaryKeyRelatedField(
-        source="materiais",
+        source="materiais_ids",
         queryset=Material.objects.filter(ativo=True),
         many=True,
         required=False,
@@ -1048,6 +1068,9 @@ class ClientePedidoCreateSerializer(serializers.Serializer):
         if len(ids) != len(set(ids)):
             raise serializers.ValidationError("Cada material só pode ser selecionado uma vez.")
         return value
+
+    def validate_materiais(self, value):
+        return validate_material_names(value)
 
     def validate_dentes(self, value):
         if len(value) != len(set(value)):
@@ -1134,17 +1157,7 @@ class AdminWorkCreateSerializer(serializers.Serializer):
         return value
 
     def validate_materiais(self, value):
-        if any(not material for material in value):
-            raise serializers.ValidationError("Indica nomes de materiais válidos.")
-
-        unique_materials = []
-        seen = set()
-        for material in value:
-            normalized = material.casefold()
-            if normalized not in seen:
-                unique_materials.append(material)
-                seen.add(normalized)
-        return unique_materials
+        return validate_material_names(value)
 
     def validate_ficheiros(self, value):
         max_file_size = 25 * 1024 * 1024

@@ -253,7 +253,22 @@ class ClientePedidoCreateView(APIView):
                 criado_em=now,
                 atualizado_em=now,
             )
-            for material in data.get("materiais", []):
+            materials_by_id = {
+                material.pk: material
+                for material in data.get("materiais_ids", [])
+            }
+            for material_name in data.get("materiais", []):
+                material, _ = Material.objects.get_or_create(
+                    nome=material_name,
+                    defaults={"ativo": True},
+                )
+                if not material.ativo:
+                    raise ValidationError(
+                        {"materiais": f'O material "{material_name}" está inativo.'}
+                    )
+                materials_by_id.setdefault(material.pk, material)
+
+            for material in materials_by_id.values():
                 TrabalhoMaterial.objects.create(
                     trabalho=work,
                     material=material,

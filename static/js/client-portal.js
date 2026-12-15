@@ -9,7 +9,7 @@ let profile;
 let works = [];
 let messages = [];
 let selectedWorkId = null;
-const selectedMaterials = new Map();
+const selectedMaterials = new Set();
 const selectedTeeth = new Set();
 
 document.querySelector("#client-logout").addEventListener("click", () => {
@@ -42,7 +42,7 @@ document.querySelector("#client-order-nature-toggle").addEventListener("click", 
     });
 });
 document.querySelector("#client-order-add-material").addEventListener("click", addSelectedMaterial);
-document.querySelector("#client-order-material-select").addEventListener("keydown", (event) => {
+document.querySelector("#client-order-material-name").addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
         event.preventDefault();
         addSelectedMaterial();
@@ -306,14 +306,14 @@ function selectWorkType(typeId) {
 function renderMaterials() {
     const container = document.querySelector("#client-order-selected-materials");
     container.replaceChildren();
-    for (const [id, name] of selectedMaterials) {
+    for (const name of selectedMaterials) {
         const chip = makeElement("span", "selected-item");
         const label = makeElement("span", "", name);
         const remove = makeElement("button", "", "×");
         remove.type = "button";
         remove.setAttribute("aria-label", `Remover ${name}`);
         remove.addEventListener("click", () => {
-            selectedMaterials.delete(id);
+            selectedMaterials.delete(name);
             renderMaterials();
         });
         chip.append(label, remove);
@@ -322,15 +322,27 @@ function renderMaterials() {
 }
 
 function addSelectedMaterial() {
-    const select = document.querySelector("#client-order-material-select");
-    const option = select.selectedOptions[0];
-    if (!option || !option.value) {
-        select.focus();
+    const input = document.querySelector("#client-order-material-name");
+    const name = input.value.trim();
+    if (!name) {
+        input.focus();
         return;
     }
-    selectedMaterials.set(Number(option.value), option.textContent);
-    select.value = "";
+    if ([...selectedMaterials].some((material) =>
+        material.toLocaleLowerCase("pt-PT") === name.toLocaleLowerCase("pt-PT"))) {
+        setNotice("Esse material já foi adicionado.", true);
+        input.focus();
+        return;
+    }
+    if (selectedMaterials.size >= 20) {
+        setNotice("Podes adicionar no máximo 20 materiais.", true);
+        return;
+    }
+
+    selectedMaterials.add(name);
+    input.value = "";
     renderMaterials();
+    setNotice("Material adicionado.");
 }
 
 function buildClientOdontogram() {
@@ -384,12 +396,6 @@ function renderCatalog(catalog) {
         button.dataset.typeId = String(item.id);
         button.setAttribute("aria-pressed", "false");
         typeTabs.append(button);
-    });
-    const materialSelect = document.querySelector("#client-order-material-select");
-    materialSelect.replaceChildren();
-    materialSelect.append(new Option("Selecionar material", ""));
-    (catalog.materiais || []).forEach((item) => {
-        materialSelect.append(new Option(item.nome, String(item.id)));
     });
 }
 
@@ -468,7 +474,7 @@ async function submitOrder(event) {
         paciente_sexo: formData.get("paciente_sexo"),
         tipo_trabalho_id: Number(typeId),
         natureza: document.querySelector("#client-order-nature").value,
-        material_ids: [...selectedMaterials.keys()],
+        materiais: [...selectedMaterials],
         dentes: [...selectedTeeth].sort((a, b) => a - b),
         cor: formData.get("cor"),
         observacoes: formData.get("observacoes"),

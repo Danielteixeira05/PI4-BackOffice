@@ -6,38 +6,86 @@
 
 {% block body %}
 <div class="role-portal-shell">
-    <aside class="portal-sidebar">
-        <a class="portal-brand" href="{% url 'core:client_portal' %}">
-            <span class="portal-brand-mark" aria-hidden="true">D</span>
-            <span><strong>CATARINA DOMINGOS</strong><small>LABORATÓRIO · PRÓTESE DENTÁRIA</small></span>
-        </a>
-        <div class="portal-role-badge"><span aria-hidden="true">♙</span><span>MÉDICO DENTISTA</span></div>
-        <nav class="portal-sidebar-nav" aria-label="Navegação do cliente">
-            <button type="button" class="portal-nav-item active" data-client-view-button="overview">
-                <span aria-hidden="true">⌂</span> Visão Geral
-            </button>
-            <button type="button" class="portal-nav-item" data-client-view-button="new-order">
-                <span aria-hidden="true">＋</span> Novo Pedido
-            </button>
-            <button type="button" class="portal-nav-item" data-client-view-button="orders">
-                <span aria-hidden="true">▤</span> Os meus Pedidos
-                <span class="portal-nav-count" id="client-pending-count" hidden>0</span>
-            </button>
-            <button type="button" class="portal-nav-item" data-client-view-button="messages">
-                <span aria-hidden="true">▱</span> Mensagens
-                <span class="portal-nav-count" id="client-unread-count" hidden>0</span>
-            </button>
-            <button type="button" class="portal-nav-item" data-client-view-button="billing">
-                <span aria-hidden="true">▧</span> Dados de Faturação
-            </button>
-        </nav>
-        <div class="portal-sidebar-bottom">
-            <div class="portal-user-card">
-                <span class="portal-avatar" id="client-avatar">CL</span>
-                <span><strong id="client-user-name">A carregar…</strong><small id="client-user-email"> </small></span>
+    <aside class="sidebar" aria-labelledby="client-sidebar-title">
+        <div class="sidebar-body">
+            <a class="sidebar-brand" href="{% url 'core:client_portal' %}" aria-label="Página inicial">
+                <img class="sidebar-brand-logo" src="{% static 'images/logo-protese-dentaria.png' %}" alt="">
+                <span class="sidebar-brand-copy">
+                    <span class="sidebar-brand-name">CATARINA<br>DOMINGOS</span>
+                    <span class="sidebar-brand-subtitle">LABORATÓRIO · PRÓTESE DENTÁRIA</span>
+                </span>
+            </a>
+            <div class="sidebar-role" id="client-sidebar-title">
+                <svg class="sidebar-role-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="8" r="3.5"></circle>
+                    <path d="M4.5 20v-1a7.5 7.5 0 0 1 15 0v1"></path>
+                </svg>
+                <span>MÉDICO DENTISTA</span>
             </div>
-            <button class="portal-logout" id="client-logout" type="button">↗ <span>Terminar sessão</span></button>
-            <small class="portal-footer-note">LABORATÓRIO DE PRÓTESE DENTÁRIA</small>
+            <nav class="sidebar-nav" aria-label="Navegação do cliente">
+                <button type="button" class="sidebar-link active" data-client-view-button="overview" aria-current="page">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"></rect>
+                        <rect x="14" y="3.5" width="6.5" height="6.5" rx="1"></rect>
+                        <rect x="3.5" y="14" width="6.5" height="6.5" rx="1"></rect>
+                        <rect x="14" y="14" width="6.5" height="6.5" rx="1"></rect>
+                    </svg>
+                    <span>Visão geral</span>
+                </button>
+                <button type="button" class="sidebar-link" data-client-view-button="new-order">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="4" y="3.5" width="16" height="17" rx="2"></rect>
+                        <path d="M12 8v8m-4-4h8"></path>
+                    </svg>
+                    <span>Novo pedido</span>
+                </button>
+                <button type="button" class="sidebar-link" data-client-view-button="orders">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="5" y="3" width="14" height="18" rx="2"></rect>
+                        <path d="M9 3.5h6M9 8h6M9 12h6M9 16h4"></path>
+                    </svg>
+                    <span>Os meus pedidos</span>
+                    <span class="portal-nav-count" id="client-pending-count" hidden>0</span>
+                </button>
+                <button type="button" class="sidebar-link" data-client-view-button="messages">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 5.5h16v12H9l-5 3v-15Z"></path>
+                        <path d="M8 10h8m-8 3h5"></path>
+                    </svg>
+                    <span>Mensagens</span>
+                    <span class="portal-nav-count" id="client-unread-count" hidden>0</span>
+                </button>
+                <button type="button" class="sidebar-link" data-client-view-button="billing">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3.5" y="5" width="17" height="14" rx="2"></rect>
+                        <path d="M4 9.5h16M8 14h3"></path>
+                    </svg>
+                    <span>Dados de faturação</span>
+                </button>
+            </nav>
+            <div class="sidebar-bottom">
+                <div class="sidebar-user">
+                    <span class="user-avatar" id="client-avatar" aria-hidden="true">CL</span>
+                    <span class="user-details">
+                        <strong id="client-user-name">A carregar…</strong>
+                        <span id="client-user-email"> </span>
+                    </span>
+                </div>
+                <button class="sidebar-logout" id="client-logout" type="button">
+                    <svg class="sidebar-logout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M10 17l5-5-5-5m5 5H3"></path>
+                        <path d="M13 4h6a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"></path>
+                    </svg>
+                    <span>Terminar sessão</span>
+                </button>
+            </div>
         </div>
     </aside>
 
@@ -140,11 +188,11 @@
                             </div>
                         </div>
                         <div class="creation-field materials-field">
-                            <label for="client-order-material-select">Materiais necessários</label>
+                            <label for="client-order-material-name">Materiais necessários</label>
                             <div class="add-item-row">
-                                <select id="client-order-material-select" class="form-select">
-                                    <option value="">Selecionar material</option>
-                                </select>
+                                <input id="client-order-material-name" class="form-control"
+                                       type="text" maxlength="150" autocomplete="off"
+                                       placeholder="Escreva o material">
                                 <button class="add-item-button" id="client-order-add-material" type="button">Adicionar</button>
                             </div>
                             <div class="selected-items" id="client-order-selected-materials" aria-live="polite"></div>
@@ -243,5 +291,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{% static 'js/client-portal.js' %}?v=20261207-0001"></script>
+<script type="module" src="{% static 'js/client-portal.js' %}?v=20261215-1104"></script>
 {% endblock %}
