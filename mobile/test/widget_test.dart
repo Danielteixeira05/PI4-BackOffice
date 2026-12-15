@@ -11,10 +11,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ficha7_app/main.dart';
 import 'package:ficha7_app/pages/app_route.dart';
+import 'package:ficha7_app/pages/route_names.dart';
 import 'package:ficha7_app/pages/cliente/detalhe_pedido.dart';
 import 'package:ficha7_app/pages/cliente/pagina_principal.dart';
+import 'package:ficha7_app/pages/screens/criartrabalho.dart';
 import 'package:ficha7_app/pages/screens/home_admin.dart';
 import 'package:ficha7_app/pages/screens/login_screen.dart';
+import 'package:ficha7_app/pages/screens/trabalhos_admin.dart';
 import 'package:ficha7_app/pages/services/auth_api.dart';
 import 'package:ficha7_app/pages/services/cliente_api.dart';
 import 'package:http/http.dart' as http;
@@ -27,6 +30,33 @@ void main() {
     await tester.pumpWidget(const MyApp());
 
     expect(find.text('RECEÇÃO DIGITAL'), findsOneWidget);
+  });
+
+  testWidgets('Create-work screen keeps admin navigation and can go back', (
+    WidgetTester tester,
+  ) async {
+    AuthApi.currentSession = null;
+    addTearDown(() => AuthApi.currentSession = null);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: const TrabalhosAdminPage(),
+        routes: {
+          AppRouteNames.adminCriarTrabalhoPath: (_) =>
+              const CriarTrabalhoAdminPage(),
+        },
+      ),
+    );
+    await tester.tap(find.text('Criar'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Voltar'), findsOneWidget);
+    expect(find.text('Trabalhos'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Voltar'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TrabalhosAdminPage), findsOneWidget);
   });
 
   testWidgets('Navigates to login when tapping the sign-in button', (

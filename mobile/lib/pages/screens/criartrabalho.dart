@@ -133,6 +133,7 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
           ],
         ),
       ),
+      bottomNavigationBar: _buildBottomNavBar(),
     );
   }
 
@@ -173,14 +174,14 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
                     ),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Center(
-                    child: Text(
-                      'D',
-                      style: TextStyle(
-                        color: Colors.black,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 22,
-                      ),
+                  child: IconButton(
+                    tooltip: 'Voltar',
+                    padding: EdgeInsets.zero,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(
+                      Icons.arrow_back_rounded,
+                      color: Colors.black,
+                      size: 22,
                     ),
                   ),
                 ),
@@ -285,6 +286,89 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildBottomNavBar() {
+    return Container(
+      height: 72,
+      decoration: const BoxDecoration(
+        color: Color(0xFF111113),
+        border: Border(top: BorderSide(color: borderDark, width: 1)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          _buildNavItem(
+            Icons.grid_view_rounded,
+            'Resumo',
+            () =>
+                Navigator.of(context)
+                    .pushReplacementNamed(AppRouteNames.adminPath),
+          ),
+          _buildNavItem(
+            Icons.assignment_outlined,
+            'Trabalhos',
+            () =>
+                Navigator.of(context)
+                    .pushReplacementNamed(AppRouteNames.adminTrabalhosPath),
+          ),
+          _buildCreateNavItem(),
+          _buildNavItem(
+            Icons.person_outline_rounded,
+            'Perfil',
+            () =>
+                Navigator.of(context)
+                    .pushReplacementNamed(AppRouteNames.adminPerfilPath),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNavItem(IconData icon, String label, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, color: textGrey, size: 22),
+          const SizedBox(height: 4),
+          Text(label, style: const TextStyle(color: textGrey, fontSize: 10)),
+          const SizedBox(height: 3),
+          Container(
+            width: 14,
+            height: 2,
+            decoration: BoxDecoration(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCreateNavItem() {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          width: 40,
+          height: 34,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [goldLight, goldPrimary],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+          child: const Icon(Icons.add, color: Colors.black, size: 22),
+        ),
+        const SizedBox(height: 4),
+        const Text('Criar', style: TextStyle(color: textGrey, fontSize: 10)),
+      ],
     );
   }
 
