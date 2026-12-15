@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../route_names.dart';
+import '../screens/perfil.dart';
 import '../services/auth_api.dart';
 import '../services/cliente_api.dart';
 import '../theme/app_colors.dart';
@@ -11,7 +12,7 @@ import 'cliente_widgets.dart';
 ///   Paciente:  nome *, sexo *, idade *
 ///   Clínico:   médico responsável *
 ///   Trabalho:  tipo *, fluxo (Físico / Digital, por defeito Digital),
-///              materiais necessários * (do catálogo do laboratório)
+///              materiais necessários * (introduzidos em texto livre)
 ///   Dentes:    odontograma FDI (11–48) — OPCIONAL, só quando relevante
 ///   Datas:     próxima consulta (opcional)
 ///   Notas:     notas para o laboratório (cor, indicações clínicas…)
@@ -40,6 +41,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
   final _idadeController = TextEditingController();
   final _medicoController = TextEditingController();
   final _notasController = TextEditingController();
+  final _materialController = TextEditingController();
 
   static const _sexos = ['Feminino', 'Masculino', 'Outro / não indicado'];
   static const _fluxos = ['Físico', 'Digital'];
@@ -53,7 +55,6 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
     materiais: [],
   );
   final List<String> _materiais = [];
-  int? _materialSelecionadoId;
   bool _aCarregarCatalogo = true;
   bool _aSubmeter = false;
   String? _erroCatalogo;
@@ -106,6 +107,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
     _idadeController.dispose();
     _medicoController.dispose();
     _notasController.dispose();
+    _materialController.dispose();
     super.dispose();
   }
 
@@ -144,18 +146,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
     try {
       final catalogo = await _api.obterCatalogo();
       if (!mounted) return;
-      final materialInicial = catalogo.materiais.where(
-        (item) => item.nome.toLowerCase() == 'dissilicato de lítio',
-      );
-      setState(() {
-        _catalogo = catalogo;
-        if (_materiais.isEmpty && materialInicial.isNotEmpty) {
-          _materiais.add(materialInicial.first.nome);
-        }
-        _materialSelecionadoId = catalogo.materiais.isEmpty
-            ? null
-            : catalogo.materiais.first.id;
-      });
+      setState(() => _catalogo = catalogo);
     } on AuthApiException catch (error) {
       if (mounted) setState(() => _erroCatalogo = error.message);
     } finally {
@@ -164,25 +155,82 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
   }
 
   void _adicionarMaterial() {
-    final disponivel = _catalogo.materiais.where(
-      (item) => item.id == _materialSelecionadoId,
-    );
-    if (disponivel.isEmpty) {
-      _mostrarMensagem('Seleciona um material do catálogo.');
+    final material = _materialController.text.trim();
+    if (material.isEmpty) {
+      _mostrarMensagem('Escreve o material que pretendes adicionar.');
       return;
     }
-    final material = disponivel.first;
-    if (_materiais.contains(material.nome)) {
+    if (_materiais.any(
+      (item) => item.toLowerCase() == material.toLowerCase(),
+    )) {
       _mostrarMensagem('Esse material já foi adicionado.');
       return;
     }
-    setState(() => _materiais.add(material.nome));
+    setState(() {
+      _materiais.add(material);
+      _materialController.clear();
+    });
     _revalidarMateriais();
   }
 
   void _removerMaterial(String material) {
     setState(() => _materiais.remove(material));
     _revalidarMateriais();
+  }
+
+  void _selecionarNavegacao(int index) {
+    switch (index) {
+      case 0:
+        final navigator = Navigator.of(context);
+        if (navigator.canPop()) {
+          navigator.pop();
+        } else {
+          navigator.pushReplacementNamed(AppRouteNames.clientPath);
+        }
+        return;
+      case 1:
+        return;
+      case 2:
+        Navigator.of(context).pushNamed(AppRouteNames.clientPedidosPath);
+        return;
+      case 3:
+        Navigator.of(context).pushNamed(AppRouteNames.clientNotificacoesPath);
+        return;
+      case 4:
+        _abrirPerfil();
+        return;
+    }
+  }
+
+  Future<void> _abrirPerfil() async {
+    try {
+      final perfil = await _api.obterPerfil();
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PerfilScreen(
+            nome: perfil.nome,
+            roleBadge: 'CLIENTE',
+            subtitulo: 'Portal da clínica',
+            email: perfil.email ?? AuthApi.currentSession?.user.email ?? '',
+            contacto: perfil.telefone ?? '—',
+            identificador: perfil.nif ?? '—',
+            iniciais: _iniciais(perfil.nome),
+            corTema: AppColors.cyanAccent,
+          ),
+        ),
+      );
+    } on AuthApiException catch (error) {
+      if (mounted) _mostrarMensagem(error.message);
+    }
+  }
+
+  static String _iniciais(String nome) {
+    final partes = nome
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((parte) => parte.isNotEmpty);
+    return partes.take(2).map((parte) => parte[0]).join().toUpperCase();
   }
 
   /// Se o campo dos materiais já está a mostrar erro, volta a validar,
@@ -243,7 +291,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
       (item) => item.nome == _tipoTrabalho,
     );
     if (tipo.isEmpty || _materiais.isEmpty) {
-      _mostrarMensagem('O catálogo não tem opções válidas para este pedido.');
+      _mostrarMensagem('Seleciona um tipo e adiciona pelo menos um material.');
       return;
     }
 
@@ -304,9 +352,6 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
 
     setState(() => _aSubmeter = true);
     try {
-      final selectedMaterialIds = _materiais.map((nome) {
-        return _catalogo.materiais.firstWhere((item) => item.nome == nome).id;
-      }).toList();
       final observacoes = [
         if (_medicoController.text.trim().isNotEmpty)
           'Médico responsável indicado: ${_medicoController.text.trim()}',
@@ -322,7 +367,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
         },
         tipoTrabalhoId: tipo.first.id,
         natureza: _fluxo,
-        materialIds: selectedMaterialIds,
+        materiais: _materiais,
         dentes: dentesOrdenados,
         observacoes: observacoes.isEmpty ? null : observacoes,
         proximaConsulta: _proximaConsulta,
@@ -593,6 +638,10 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
           ],
         ),
       ),
+      bottomNavigationBar: ClienteNavegacaoInferior(
+        currentIndex: 1,
+        onTap: _selecionarNavegacao,
+      ),
     );
   }
 
@@ -625,8 +674,8 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
               _erroCatalogo ??
                   (_aCarregarCatalogo
                       ? 'A carregar as opções do laboratório…'
-                      : 'Os materiais e tipos de trabalho são carregados '
-                            'do catálogo do laboratório.'),
+                      : 'Os tipos de trabalho são carregados do catálogo. '
+                            'Escreve os materiais necessários livremente.'),
               style: const TextStyle(
                 color: AppColors.portalDescriptionText,
                 fontSize: 12,
@@ -658,10 +707,15 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
           Row(
             children: [
               Expanded(
-                child: InputDecorator(
+                child: TextFormField(
+                  key: const ValueKey('material-input'),
+                  controller: _materialController,
+                  textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.done,
+                  style: _estiloTexto,
                   decoration:
                       _decoracao(
-                        'Selecionar material',
+                        'Escreve um material',
                         Icons.inventory_2_outlined,
                       ).copyWith(
                         enabledBorder: _borda(
@@ -670,36 +724,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
                               : AppColors.portalBorderLight,
                         ),
                       ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<int>(
-                      value:
-                          _catalogo.materiais.any(
-                            (item) => item.id == _materialSelecionadoId,
-                          )
-                          ? _materialSelecionadoId
-                          : null,
-                      isExpanded: true,
-                      dropdownColor: AppColors.portalSurfaceDark,
-                      hint: Text(
-                        _aCarregarCatalogo
-                            ? 'A carregar…'
-                            : 'Selecionar material',
-                        style: const TextStyle(
-                          color: AppColors.portalTextMuted,
-                        ),
-                      ),
-                      items: [
-                        for (final item in _catalogo.materiais)
-                          DropdownMenuItem(
-                            value: item.id,
-                            child: Text(item.nome),
-                          ),
-                      ],
-                      onChanged: _aCarregarCatalogo || _erroCatalogo != null
-                          ? null
-                          : (id) => setState(() => _materialSelecionadoId = id),
-                    ),
-                  ),
+                  onFieldSubmitted: (_) => _adicionarMaterial(),
                 ),
               ),
               const SizedBox(width: 8),

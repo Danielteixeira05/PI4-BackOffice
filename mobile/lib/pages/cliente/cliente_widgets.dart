@@ -47,7 +47,6 @@ String formatarDataHora(DateTime? data) {
   return '$dia/$mes/${local.year}, $hora:$minuto';
 }
 
-
 class EstadoInfo {
   const EstadoInfo(this.texto, this.cor);
 
@@ -306,6 +305,65 @@ class ClienteVazio extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class ClienteNavegacaoInferior extends StatelessWidget {
+  const ClienteNavegacaoInferior({
+    super.key,
+    required this.currentIndex,
+    required this.onTap,
+  });
+
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return BottomNavigationBar(
+      currentIndex: currentIndex,
+      onTap: onTap,
+      type: BottomNavigationBarType.fixed,
+      backgroundColor: AppColors.portalSurfaceDark,
+      selectedItemColor: AppColors.portalGold,
+      unselectedItemColor: AppColors.portalTextMuted,
+      selectedFontSize: 11,
+      unselectedFontSize: 11,
+      items: [
+        const BottomNavigationBarItem(
+          icon: Icon(Icons.home_outlined),
+          activeIcon: Icon(Icons.home),
+          label: 'Início',
+        ),
+        BottomNavigationBarItem(
+          icon: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: AppColors.portalGold,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              Icons.add,
+              color: AppColors.portalTextOnAccent,
+              size: 20,
+            ),
+          ),
+          label: 'Novo',
+        ),
+        const BottomNavigationBarItem(
+          icon: Icon(Icons.receipt_long_outlined),
+          label: 'Pedidos',
+        ),
+        const BottomNavigationBarItem(
+          icon: Icon(Icons.notifications_none),
+          label: 'Notificações',
+        ),
+        const BottomNavigationBarItem(
+          icon: Icon(Icons.person_outline),
+          label: 'Perfil',
+        ),
+      ],
     );
   }
 }

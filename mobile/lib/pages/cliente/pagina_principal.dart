@@ -484,8 +484,7 @@ class _PortalClinicaPageState extends State<PortalClinicaPage> {
         ),
       ),
 
-      // Barra inferior limpa com 5 itens alinhados na mesma linha
-      bottomNavigationBar: BottomNavigationBar(
+      bottomNavigationBar: ClienteNavegacaoInferior(
         currentIndex: _currentIndex,
         onTap: (index) {
           switch (index) {
@@ -503,46 +502,6 @@ class _PortalClinicaPageState extends State<PortalClinicaPage> {
               setState(() => _currentIndex = index);
           }
         },
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: AppColors.portalSurfaceDark,
-        selectedItemColor: AppColors.portalGold,
-        unselectedItemColor: AppColors.portalTextMuted,
-        selectedFontSize: 11,
-        unselectedFontSize: 11,
-        items: [
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            activeIcon: Icon(Icons.home),
-            label: 'Início',
-          ),
-          BottomNavigationBarItem(
-            icon: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppColors.portalGold,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                Icons.add,
-                color: AppColors.portalTextOnAccent,
-                size: 20,
-              ),
-            ),
-            label: 'Novo',
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.receipt_long_outlined),
-            label: 'Pedidos',
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.notifications_none),
-            label: 'Notificações',
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            label: 'Perfil',
-          ),
-        ],
       ),
     );
   }

@@ -2523,6 +2523,34 @@ class WorkAccessApiTests(TransactionTestCase):
             {item["id"] for item in collaborator_works.data},
         )
 
+    def test_client_request_accepts_free_text_material_names(self):
+        self.api.force_authenticate(user=self.client_one.utilizador)
+
+        response = self.api.post(
+            "/api/v1/cliente/pedidos/",
+            {
+                "paciente_nome": "Paciente com material personalizado",
+                "tipo_trabalho_id": self.work_type.pk,
+                "natureza": "Prótese fixa",
+                "materiais": ["Resina personalizada", " Resina personalizada "],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        work = Trabalho.objects.get(pk=response.data["trabalho_id"])
+        material = Material.objects.get(nome="Resina personalizada")
+        self.assertTrue(material.ativo)
+        self.assertEqual(
+            list(
+                TrabalhoMaterial.objects.filter(trabalho=work).values_list(
+                    "material_id",
+                    flat=True,
+                )
+            ),
+            [material.pk],
+        )
+
     def test_reception_acceptance_starts_the_pending_client_work(self):
         self.create_template_stage("Acabamento", 1)
         self.api.force_authenticate(user=self.client_one.utilizador)

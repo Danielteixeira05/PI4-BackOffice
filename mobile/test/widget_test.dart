@@ -13,6 +13,7 @@ import 'package:ficha7_app/main.dart';
 import 'package:ficha7_app/pages/app_route.dart';
 import 'package:ficha7_app/pages/route_names.dart';
 import 'package:ficha7_app/pages/cliente/detalhe_pedido.dart';
+import 'package:ficha7_app/pages/cliente/novo_pedido.dart';
 import 'package:ficha7_app/pages/cliente/pagina_principal.dart';
 import 'package:ficha7_app/pages/screens/criartrabalho.dart';
 import 'package:ficha7_app/pages/screens/home_colaborador.dart';
@@ -31,6 +32,48 @@ void main() {
     await tester.pumpWidget(const MyApp());
 
     expect(find.text('RECEÇÃO DIGITAL'), findsOneWidget);
+  });
+
+  testWidgets('Client new-order page keeps navigation and accepts free text', (
+    WidgetTester tester,
+  ) async {
+    final client = MockClient((request) async {
+      expect(request.url.path, '/api/v1/cliente/catalogo/');
+      return http.Response(
+        jsonEncode({
+          'tipos_trabalho': [
+            {'id': 5, 'nome': 'Coroa'},
+          ],
+          'materiais': <Map<String, dynamic>>[],
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NovoPedidoPage(
+          clienteApi: ClienteApi(
+            client: client,
+            baseUri: Uri.parse('https://api.example.test/api/v1/'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BottomNavigationBar), findsOneWidget);
+    expect(find.byType(DropdownButton<int>), findsNothing);
+    final materialInput = find.byKey(const ValueKey('material-input'));
+    await tester.ensureVisible(materialInput);
+    await tester.enterText(materialInput, 'Resina personalizada');
+    await tester.ensureVisible(find.text('Adicionar'));
+    await tester.tap(find.text('Adicionar'));
+    await tester.pump();
+
+    expect(find.text('Resina personalizada'), findsOneWidget);
   });
 
   testWidgets('Create-work screen keeps admin navigation and can go back', (

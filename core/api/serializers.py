@@ -1007,10 +1007,15 @@ class ClientePedidoCreateSerializer(serializers.Serializer):
     )
     natureza = serializers.CharField(max_length=100, trim_whitespace=True)
     material_ids = serializers.PrimaryKeyRelatedField(
-        source="materiais",
+        source="materiais_catalogo",
         queryset=Material.objects.filter(ativo=True),
         many=True,
         required=False,
+    )
+    materiais = serializers.ListField(
+        child=serializers.CharField(max_length=150, trim_whitespace=True),
+        required=False,
+        allow_empty=True,
     )
     dentes = serializers.ListField(
         child=serializers.IntegerField(),
@@ -1048,6 +1053,23 @@ class ClientePedidoCreateSerializer(serializers.Serializer):
         if len(ids) != len(set(ids)):
             raise serializers.ValidationError("Cada material só pode ser selecionado uma vez.")
         return value
+
+    def validate_materiais(self, value):
+        unique_materials = []
+        seen = set()
+        for material in value:
+            normalized = material.casefold()
+            if normalized not in seen:
+                unique_materials.append(material)
+                seen.add(normalized)
+        return unique_materials
+
+    def validate(self, attrs):
+        if attrs.get("materiais") and attrs.get("materiais_catalogo"):
+            raise serializers.ValidationError(
+                {"materiais": "Indica os materiais por nome ou por ID, não ambos."}
+            )
+        return attrs
 
     def validate_dentes(self, value):
         if len(value) != len(set(value)):
