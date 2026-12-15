@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Bem-vindo | Laboratório Catarina Domingos{% endblock %}
 {% block body_class %}welcome-page{% endblock %}
@@ -7,7 +8,7 @@
 <main class="welcome-layout">
     <section class="welcome-copy">
         <a class="brand-lockup welcome-brand" href="/" aria-label="Laboratório Catarina Domingos">
-            <span class="brand-monogram" aria-hidden="true">CD</span>
+            <img class="brand-logo" src="{% static 'images/logo-protese-dentaria.png' %}" alt="">
             <span class="brand-name">CATARINA<br>DOMINGOS</span>
         </a>
 

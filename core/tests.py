@@ -83,6 +83,10 @@ class DashboardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Visão geral")
         self.assertContains(response, "/static/js/admin-dashboard.js")
+        self.assertContains(response, 'class="sidebar-role"')
+        self.assertEqual(response.content.count(b'class="nav-icon"'), 10)
+        self.assertNotContains(response, "nav-mark")
+        self.assertContains(response, "sidebar-attribution")
         self.assertContains(response, 'href="/notificacoes/"')
         self.assertNotContains(response, 'href="/mensagens/"')
 
