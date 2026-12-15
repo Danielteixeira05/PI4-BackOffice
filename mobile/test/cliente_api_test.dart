@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:ficha7_app/pages/services/auth_api.dart';
 import 'package:ficha7_app/pages/services/cliente_api.dart';
@@ -170,7 +171,6 @@ void main() {
           'natureza': 'Digital',
           'materiais': ['Zircónia', 'Resina personalizada'],
           'dentes': [11, 21],
-          'cor': null,
           'observacoes': 'Pedido prioritário',
           'data_proxima_consulta': '2026-12-10',
         });
@@ -213,4 +213,104 @@ void main() {
       );
     },
   );
+
+  test(
+    'sends client order attachments as authenticated multipart data',
+    () async {
+      final client = MockClient.streaming((request, bodyStream) async {
+        expect(request, isA<http.MultipartRequest>());
+        final multipart = request as http.MultipartRequest;
+        expect(multipart.headers['Authorization'], 'Bearer client-token');
+        expect(multipart.fields['paciente_nome'], 'Ana Silva');
+        expect(multipart.fields['tipo_trabalho_id'], '5');
+        expect(multipart.fields['materiais[0]'], 'Zircónia');
+        expect(multipart.fields['dentes[1]'], '21');
+        expect(multipart.files.single.field, 'ficheiros');
+        expect(multipart.files.single.filename, 'fotografia.png');
+        expect(multipart.files.single.length, 3);
+        final body = utf8.decode(
+          await bodyStream.toBytes(),
+          allowMalformed: true,
+        );
+        expect(body, contains('name="ficheiros"; filename="fotografia.png"'));
+
+        return http.StreamedResponse(
+          Stream.value(
+            utf8.encode(
+              jsonEncode({
+                'encomenda_id': 31,
+                'trabalho_id': 42,
+                'estado': 'pendente',
+              }),
+            ),
+          ),
+          201,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      addTearDown(client.close);
+      final api = ClienteApi(
+        client: client,
+        baseUri: Uri.parse('https://api.example.test/api/v1/'),
+      );
+
+      final pedido = await api.criarPedido(
+        pacienteNome: 'Ana Silva',
+        tipoTrabalhoId: 5,
+        natureza: 'Digital',
+        materiais: ['Zircónia'],
+        dentes: [11, 21],
+        ficheiros: [
+          AnexoPedido(
+            nome: 'fotografia.png',
+            bytes: Uint8List.fromList([1, 2, 3]),
+          ),
+        ],
+      );
+
+      expect(pedido.trabalhoId, 42);
+    },
+  );
+
+  test('shows attachment validation errors returned by the API', () async {
+    final client = MockClient(
+      (_) async => http.Response(
+        jsonEncode({
+          'ficheiros': {
+            'ficheiro': ['O conteúdo não corresponde ao formato selecionado.'],
+          },
+        }),
+        400,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      ),
+    );
+    addTearDown(client.close);
+    final api = ClienteApi(
+      client: client,
+      baseUri: Uri.parse('https://api.example.test/api/v1/'),
+    );
+
+    await expectLater(
+      api.criarPedido(
+        pacienteNome: 'Ana Silva',
+        tipoTrabalhoId: 5,
+        natureza: 'Digital',
+        materiais: [],
+        dentes: [],
+        ficheiros: [
+          AnexoPedido(
+            nome: 'fotografia.png',
+            bytes: Uint8List.fromList([1, 2, 3]),
+          ),
+        ],
+      ),
+      throwsA(
+        isA<AuthApiException>().having(
+          (error) => error.message,
+          'message',
+          'O conteúdo não corresponde ao formato selecionado.',
+        ),
+      ),
+    );
+  });
 }

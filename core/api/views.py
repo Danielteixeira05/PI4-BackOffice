@@ -1,14 +1,12 @@
 import hashlib
-import os
 import secrets
 import unicodedata
-import uuid
 from datetime import timedelta
 from urllib.parse import urlencode
 
 from django.contrib.auth.hashers import make_password
 from django.core.files.storage import default_storage
-from django.db import DatabaseError, IntegrityError, connection, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import F, Max, Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
@@ -71,6 +69,7 @@ from .roles import (
     get_user_role,
     user_has_permission,
 )
+from .file_storage import cleanup_work_files_on_error, store_work_file
 from .serializers import (
     AdminPasswordChangeSerializer,
     AdminAccessSerializer,
@@ -222,7 +221,7 @@ class ClientePedidoCreateView(APIView):
         data = serializer.validated_data
         now = timezone.now()
 
-        with transaction.atomic():
+        with cleanup_work_files_on_error() as saved_file_keys, transaction.atomic():
             client = get_object_or_404(
                 Cliente.objects.select_for_update(),
                 utilizador_id=request.user.pk,
@@ -309,6 +308,14 @@ class ClientePedidoCreateView(APIView):
                     conteudo=f"Pedido #{order.pk} aguarda análise.",
                     criada_em=now,
                 )
+            for uploaded_file in data.get("ficheiros", []):
+                file_record = store_work_file(
+                    uploaded_file,
+                    work,
+                    request.user,
+                    visivel_cliente=True,
+                )
+                saved_file_keys.append(file_record.chave_armazenamento)
 
         return Response(
             {
@@ -2195,77 +2202,18 @@ class TrabalhoExecucaoEtapaView(APIView):
 
 class TrabalhoFicheiroUploadView(APIView):
     permission_classes = (IsLaboratoryStaff,)
-    max_file_size = 25 * 1024 * 1024
-    file_types = {
-        ".jpg": ("image/jpeg", "fotografia", lambda data: data.startswith(b"\xff\xd8\xff")),
-        ".jpeg": ("image/jpeg", "fotografia", lambda data: data.startswith(b"\xff\xd8\xff")),
-        ".png": ("image/png", "fotografia", lambda data: data.startswith(b"\x89PNG\r\n\x1a\n")),
-        ".gif": ("image/gif", "fotografia", lambda data: data.startswith((b"GIF87a", b"GIF89a"))),
-        ".webp": (
-            "image/webp",
-            "fotografia",
-            lambda data: data.startswith(b"RIFF") and data[8:12] == b"WEBP",
-        ),
-        ".pdf": (
-            "application/pdf",
-            "documento",
-            lambda data: data.startswith(b"%PDF-"),
-        ),
-        ".stl": ("model/stl", "documento", None),
-        ".obj": ("model/obj", "documento", None),
-        ".ply": ("application/octet-stream", "documento", None),
-        ".3mf": ("model/3mf", "documento", None),
-    }
 
     def post(self, request, pk):
         work = get_object_or_404(staff_work_queryset(request.user), pk=pk)
         serializer = TrabalhoFicheiroUploadSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         uploaded_file = serializer.validated_data["ficheiro"]
-        if uploaded_file.size > self.max_file_size:
-            raise ValidationError({"ficheiro": "O ficheiro não pode exceder 25 MB."})
-
-        original_name = str(uploaded_file.name or "").replace("\\", "/").rsplit("/", 1)[-1].strip()
-        if not original_name:
-            raise ValidationError({"ficheiro": "O ficheiro tem de ter um nome válido."})
-        extension = os.path.splitext(original_name)[1].lower()
-        file_type = self.file_types.get(extension)
-        if file_type is None:
-            raise ValidationError(
-                {
-                    "ficheiro": (
-                        "Usa uma imagem JPG, PNG, GIF ou WebP, um PDF, "
-                        "ou um ficheiro STL, OBJ, PLY ou 3MF."
-                    )
-                }
-            )
-        mime_type, category, signature_check = file_type
-        if signature_check is not None:
-            signature = uploaded_file.read(12)
-            uploaded_file.seek(0)
-            if not signature_check(signature):
-                raise ValidationError(
-                    {"ficheiro": "O conteúdo não corresponde ao formato selecionado."}
-                )
-
-        storage_key = f"trabalhos/{work.pk}/{uuid.uuid4().hex}{extension}"
-        saved_key = default_storage.save(storage_key, uploaded_file)
-        try:
-            with transaction.atomic():
-                file_record = Ficheiro.objects.create(
-                    trabalho=work,
-                    enviado_por=request.user,
-                    nome_original=original_name[:255],
-                    chave_armazenamento=saved_key,
-                    tipo_mime=mime_type,
-                    categoria=category,
-                    tamanho_bytes=uploaded_file.size,
-                    visivel_cliente=serializer.validated_data["visivel_cliente"],
-                    enviado_em=timezone.now(),
-                )
-        except DatabaseError:
-            default_storage.delete(saved_key)
-            raise
+        file_record = store_work_file(
+            uploaded_file,
+            work,
+            request.user,
+            visivel_cliente=serializer.validated_data["visivel_cliente"],
+        )
 
         return Response(
             {

@@ -43,6 +43,25 @@ String? _lerTexto(Object? valor) {
   return null;
 }
 
+String? _lerMensagemErro(Object? valor) {
+  if (valor is String) {
+    return valor.trim().isEmpty ? null : valor;
+  }
+  if (valor is List) {
+    for (final item in valor) {
+      final mensagem = _lerMensagemErro(item);
+      if (mensagem != null) return mensagem;
+    }
+  }
+  if (valor is Map) {
+    for (final item in valor.values) {
+      final mensagem = _lerMensagemErro(item);
+      if (mensagem != null) return mensagem;
+    }
+  }
+  return null;
+}
+
 /// Um trabalho (pedido) do cliente, tal como devolvido por GET trabalhos/.
 ///
 /// Nota: o campo `data_limite` vem da API mas NÃO é guardado no modelo,
@@ -313,10 +332,17 @@ class PedidoCriado {
   }
 }
 
+class AnexoPedido {
+  const AnexoPedido({required this.nome, required this.bytes});
+
+  final String nome;
+  final Uint8List bytes;
+}
+
 /// Serviço que fala com os endpoints do cliente na API Django.
 ///
 /// Segue o mesmo padrão do [AuthApi]: mesmo URL base (API_BASE_URL),
-/// timeout de 15 s e erros lançados como [AuthApiException].
+/// timeouts adequados ao pedido e erros lançados como [AuthApiException].
 class ClienteApi {
   ClienteApi({http.Client? client, Uri? baseUri})
     : _client = client ?? http.Client(),
@@ -325,6 +351,7 @@ class ClienteApi {
   static final ClienteApi instance = ClienteApi();
 
   static const _requestTimeout = Duration(seconds: 15);
+  static const _uploadTimeout = Duration(minutes: 2);
 
   final http.Client _client;
   final Uri _baseUri;
@@ -362,28 +389,63 @@ class ClienteApi {
     String? cor,
     String? observacoes,
     DateTime? proximaConsulta,
+    List<AnexoPedido> ficheiros = const [],
   }) async {
-    final response = await _send(
-      _client.post(
+    final payload = <String, Object?>{
+      'paciente_nome': pacienteNome,
+      'paciente_idade': pacienteIdade,
+      'paciente_sexo': pacienteSexo,
+      'tipo_trabalho_id': tipoTrabalhoId,
+      'natureza': natureza,
+      'materiais': materiais,
+      'dentes': dentes,
+      'cor': cor,
+      'observacoes': observacoes,
+      'data_proxima_consulta': proximaConsulta
+          ?.toIso8601String()
+          .split('T')
+          .first,
+    }..removeWhere((_, value) => value == null);
+
+    final http.Response response;
+    if (ficheiros.isEmpty) {
+      response = await _send(
+        _client.post(
+          _endpoint('cliente/pedidos/'),
+          headers: {..._headers(), 'Content-Type': 'application/json'},
+          body: jsonEncode(payload),
+        ),
+      );
+    } else {
+      final request = http.MultipartRequest(
+        'POST',
         _endpoint('cliente/pedidos/'),
-        headers: {..._headers(), 'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'paciente_nome': pacienteNome,
-          'paciente_idade': pacienteIdade,
-          'paciente_sexo': pacienteSexo,
-          'tipo_trabalho_id': tipoTrabalhoId,
-          'natureza': natureza,
-          'materiais': materiais,
-          'dentes': dentes,
-          'cor': cor,
-          'observacoes': observacoes,
-          'data_proxima_consulta': proximaConsulta
-              ?.toIso8601String()
-              .split('T')
-              .first,
-        }),
-      ),
-    );
+      )..headers.addAll(_headers());
+
+      for (final entry in payload.entries) {
+        final value = entry.value;
+        if (value is List) {
+          for (var index = 0; index < value.length; index++) {
+            request.fields['${entry.key}[$index]'] = value[index].toString();
+          }
+        } else {
+          request.fields[entry.key] = value.toString();
+        }
+      }
+      for (final ficheiro in ficheiros) {
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'ficheiros',
+            ficheiro.bytes,
+            filename: ficheiro.nome,
+          ),
+        );
+      }
+      response = await _send(
+        _client.send(request).then(http.Response.fromStream),
+        timeout: _uploadTimeout,
+      );
+    }
     return PedidoCriado.fromJson(_lerObjeto(response));
   }
 
@@ -502,9 +564,12 @@ class ClienteApi {
   }
 
   /// Igual ao `_send` do AuthApi: aplica o timeout e traduz erros de rede.
-  Future<http.Response> _send(Future<http.Response> request) async {
+  Future<http.Response> _send(
+    Future<http.Response> request, {
+    Duration timeout = _requestTimeout,
+  }) async {
     try {
-      return await request.timeout(_requestTimeout);
+      return await request.timeout(timeout);
     } on TimeoutException {
       throw const AuthApiException('A ligação à API excedeu o tempo limite.');
     } on http.ClientException {
@@ -562,8 +627,9 @@ class ClienteApi {
     String? detail;
     try {
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-      if (decoded is Map<String, dynamic> && decoded['detail'] is String) {
-        detail = decoded['detail'] as String;
+      if (decoded is Map<String, dynamic>) {
+        detail =
+            _lerMensagemErro(decoded['detail']) ?? _lerMensagemErro(decoded);
       }
     } on FormatException {
       // Corpo não é JSON — usa a mensagem genérica.

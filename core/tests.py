@@ -2551,6 +2551,104 @@ class WorkAccessApiTests(TransactionTestCase):
             [material.pk],
         )
 
+    def test_client_request_stores_photo_and_stl_attachments_for_its_work(self):
+        image_bytes = b"\x89PNG\r\n\x1a\nPNG content"
+        stl_bytes = b"solid scan\nendsolid scan"
+        self.api.force_authenticate(user=self.client_one.utilizador)
+
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                response = self.api.post(
+                    "/api/v1/cliente/pedidos/",
+                    {
+                        "paciente_nome": "Paciente com anexos",
+                        "tipo_trabalho_id": self.work_type.pk,
+                        "natureza": "Digital",
+                        "materiais[0]": "Zircónia",
+                        "dentes[0]": "11",
+                        "ficheiros": [
+                            SimpleUploadedFile(
+                                "fotografia.png",
+                                image_bytes,
+                                content_type="image/png",
+                            ),
+                            SimpleUploadedFile(
+                                "scan.stl",
+                                stl_bytes,
+                                content_type="model/stl",
+                            ),
+                        ],
+                    },
+                    format="multipart",
+                )
+
+                self.assertEqual(response.status_code, 201)
+                work = Trabalho.objects.get(pk=response.data["trabalho_id"])
+                self.assertEqual(
+                    list(
+                        TrabalhoMaterial.objects.filter(trabalho=work).values_list(
+                            "material__nome",
+                            flat=True,
+                        )
+                    ),
+                    ["Zircónia"],
+                )
+                self.assertEqual(
+                    list(
+                        TrabalhoDente.objects.filter(trabalho=work).values_list(
+                            "numero_dente",
+                            flat=True,
+                        )
+                    ),
+                    [11],
+                )
+                files = list(Ficheiro.objects.filter(trabalho=work).order_by("pk"))
+                self.assertEqual(
+                    [file.nome_original for file in files],
+                    ["fotografia.png", "scan.stl"],
+                )
+                self.assertEqual(
+                    [file.categoria for file in files],
+                    ["fotografia", "documento"],
+                )
+                self.assertTrue(all(file.visivel_cliente for file in files))
+                self.assertTrue(
+                    all(file.enviado_por_id == self.client_one.utilizador.pk for file in files)
+                )
+                self.assertTrue(
+                    all(default_storage.exists(file.chave_armazenamento) for file in files)
+                )
+
+                download_response = self.api.get(
+                    f"/api/v1/trabalhos/{work.pk}/ficheiros/{files[0].pk}/download/"
+                )
+                self.assertEqual(download_response.status_code, 200)
+                self.assertEqual(
+                    b"".join(download_response.streaming_content),
+                    image_bytes,
+                )
+                download_response.close()
+
+                order_count = Encomenda.objects.count()
+                invalid_response = self.api.post(
+                    "/api/v1/cliente/pedidos/",
+                    {
+                        "paciente_nome": "Pedido com imagem inválida",
+                        "tipo_trabalho_id": self.work_type.pk,
+                        "natureza": "Digital",
+                        "ficheiros": [
+                            SimpleUploadedFile(
+                                "imagem.png",
+                                b"not a PNG",
+                                content_type="image/png",
+                            )
+                        ],
+                    },
+                    format="multipart",
+                )
+                self.assertEqual(invalid_response.status_code, 400)
+                self.assertEqual(Encomenda.objects.count(), order_count)
+
     def test_reception_acceptance_starts_the_pending_client_work(self):
         self.create_template_stage("Acabamento", 1)
         self.api.force_authenticate(user=self.client_one.utilizador)

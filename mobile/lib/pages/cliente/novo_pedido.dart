@@ -1,3 +1,5 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:material_ui/material_ui.dart';
 
 import '../route_names.dart';
@@ -16,7 +18,7 @@ import 'cliente_widgets.dart';
 ///   Dentes:    odontograma FDI (11–48) — OPCIONAL, só quando relevante
 ///   Datas:     próxima consulta (opcional)
 ///   Notas:     notas para o laboratório (cor, indicações clínicas…)
-///   Anexos:    fotografias / ficheiro STL (ainda sem envio para a API)
+///   Anexos:    fotografias e ficheiros enviados com o pedido
 ///
 /// Numeração FDI:
 ///   - 1.º dígito = quadrante: 1 superior direito, 2 superior esquerdo,
@@ -45,6 +47,9 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
 
   static const _sexos = ['Feminino', 'Masculino', 'Outro / não indicado'];
   static const _fluxos = ['Físico', 'Digital'];
+  static const _tamanhoMaximoFicheiro = 25 * 1024 * 1024;
+  static const _tamanhoMaximoTotal = 50 * 1024 * 1024;
+  static const _maximoFicheiros = 5;
 
   String? _sexo;
   String? _tipoTrabalho;
@@ -55,6 +60,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
     materiais: [],
   );
   final List<String> _materiais = [];
+  final List<AnexoPedido> _ficheiros = [];
   bool _aCarregarCatalogo = true;
   bool _aSubmeter = false;
   String? _erroCatalogo;
@@ -242,11 +248,70 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
     }
   }
 
-  /// A API de pedidos ainda não aceita anexos.
-  void _anexoIndisponivel() {
-    _mostrarMensagem(
-      'O envio de fotografias e ficheiros STL ainda não está disponível.',
-    );
+  Future<void> _selecionarFicheiros({required bool fotografias}) async {
+    try {
+      final resultado = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: fotografias
+            ? ['jpg', 'jpeg', 'png', 'gif', 'webp']
+            : ['pdf', 'stl', 'obj', 'ply', '3mf'],
+      );
+      if (resultado.isEmpty || !mounted) return;
+
+      if (_ficheiros.length + resultado.length > _maximoFicheiros) {
+        _mostrarMensagem('Podes anexar até $_maximoFicheiros ficheiros.');
+        return;
+      }
+      final novosFicheiros = <AnexoPedido>[];
+      for (final file in resultado) {
+        final tamanho = await file.length();
+        if (tamanho == null) {
+          _mostrarMensagem(
+            'Não foi possível determinar o tamanho de ${file.name}.',
+          );
+          return;
+        }
+        if (tamanho > _tamanhoMaximoFicheiro) {
+          _mostrarMensagem('Cada ficheiro pode ter no máximo 25 MB.');
+          return;
+        }
+        final bytes = await file.readAsBytes();
+        if (bytes.length > _tamanhoMaximoFicheiro) {
+          _mostrarMensagem('Cada ficheiro pode ter no máximo 25 MB.');
+          return;
+        }
+        novosFicheiros.add(AnexoPedido(nome: file.name, bytes: bytes));
+      }
+      final tamanhoTotal = [
+        ..._ficheiros.map((file) => file.bytes.length),
+        ...novosFicheiros.map((file) => file.bytes.length),
+      ].fold<int>(0, (total, tamanho) => total + tamanho);
+      if (tamanhoTotal > _tamanhoMaximoTotal) {
+        _mostrarMensagem(
+          'O tamanho total dos ficheiros não pode exceder 50 MB.',
+        );
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _ficheiros.addAll(novosFicheiros));
+    } on PlatformException catch (error) {
+      if (mounted) {
+        _mostrarMensagem(
+          error.message ?? 'Não foi possível selecionar os ficheiros.',
+        );
+      }
+    }
+  }
+
+  void _removerFicheiro(AnexoPedido ficheiro) {
+    setState(() => _ficheiros.remove(ficheiro));
+  }
+
+  String _formatarTamanho(int bytes) {
+    if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).ceil()} KB';
+    }
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
   /// Abre o calendário (tema escuro/dourado) e devolve a data escolhida.
@@ -325,6 +390,11 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
               ),
               _linhaResumo('Próxima consulta', formatarData(_proximaConsulta)),
               _linhaResumo('Notas', notas.isEmpty ? '—' : notas),
+              if (_ficheiros.isNotEmpty)
+                _linhaResumo(
+                  'Anexos',
+                  _ficheiros.map((ficheiro) => ficheiro.nome).join(', '),
+                ),
               const SizedBox(height: 12),
               const Text(
                 'O pedido será enviado ao laboratório para avaliação.',
@@ -371,6 +441,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
         dentes: dentesOrdenados,
         observacoes: observacoes.isEmpty ? null : observacoes,
         proximaConsulta: _proximaConsulta,
+        ficheiros: _ficheiros,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -777,27 +848,76 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
     );
   }
 
-  /// Fotografias e ficheiro STL (como no Figma). Ainda sem envio:
-  /// tocar mostra um aviso, porque a API não tem endpoint para ficheiros.
+  /// Permite selecionar imagens e modelos/documentos para anexar ao pedido.
   Widget _buildAnexos() {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: _CartaoAnexo(
-            icone: Icons.photo_camera_outlined,
-            titulo: 'Fotografias',
-            descricao: 'JPG / PNG',
-            onTap: _anexoIndisponivel,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: _CartaoAnexo(
+                icone: Icons.photo_camera_outlined,
+                titulo: 'Fotografias',
+                descricao: 'JPG / PNG / WebP',
+                onTap: () => _selecionarFicheiros(fotografias: true),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _CartaoAnexo(
+                icone: Icons.description_outlined,
+                titulo: 'Ficheiros',
+                descricao: 'PDF / STL / OBJ / PLY / 3MF',
+                onTap: () => _selecionarFicheiros(fotografias: false),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _CartaoAnexo(
-            icone: Icons.description_outlined,
-            titulo: 'Ficheiro STL',
-            descricao: 'Digital',
-            onTap: _anexoIndisponivel,
+        if (_ficheiros.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final ficheiro in _ficheiros)
+                InputChip(
+                  avatar: Icon(
+                    ficheiro.nome.toLowerCase().endsWith('.jpg') ||
+                            ficheiro.nome.toLowerCase().endsWith('.jpeg') ||
+                            ficheiro.nome.toLowerCase().endsWith('.png') ||
+                            ficheiro.nome.toLowerCase().endsWith('.gif') ||
+                            ficheiro.nome.toLowerCase().endsWith('.webp')
+                        ? Icons.image_outlined
+                        : Icons.insert_drive_file_outlined,
+                    color: AppColors.portalGold,
+                    size: 18,
+                  ),
+                  label: SizedBox(
+                    width: 200,
+                    child: Text(
+                      '${ficheiro.nome} · ${_formatarTamanho(ficheiro.bytes.length)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  labelStyle: const TextStyle(
+                    color: AppColors.portalTextPrimary,
+                    fontSize: 12,
+                  ),
+                  backgroundColor: AppColors.portalSurfaceDark,
+                  side: const BorderSide(color: AppColors.portalBorderLight),
+                  deleteIconColor: AppColors.portalTextMuted,
+                  deleteButtonTooltipMessage: 'Remover ${ficheiro.nome}',
+                  onDeleted: () => _removerFicheiro(ficheiro),
+                ),
+            ],
           ),
+        ],
+        const SizedBox(height: 8),
+        const Text(
+          'Até 5 ficheiros, 25 MB por ficheiro e 50 MB no total.',
+          style: TextStyle(color: AppColors.portalTextMuted, fontSize: 11),
         ),
       ],
     );

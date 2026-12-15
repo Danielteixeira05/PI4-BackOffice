@@ -30,6 +30,11 @@ from core.models import (
 )
 
 from .roles import get_user_permissions, get_user_role
+from .file_storage import (
+    MAX_WORK_FILES_PER_UPLOAD,
+    MAX_WORK_FILES_TOTAL_SIZE,
+    validate_work_file,
+)
 
 
 class TokenObtainSerializer(serializers.Serializer):
@@ -1037,6 +1042,12 @@ class ClientePedidoCreateSerializer(serializers.Serializer):
         required=False,
         default="Normal",
     )
+    ficheiros = serializers.ListField(
+        child=serializers.FileField(),
+        required=False,
+        allow_empty=True,
+        max_length=MAX_WORK_FILES_PER_UPLOAD,
+    )
 
     def validate_paciente_nome(self, value):
         if not value:
@@ -1046,6 +1057,18 @@ class ClientePedidoCreateSerializer(serializers.Serializer):
     def validate_natureza(self, value):
         if not value:
             raise serializers.ValidationError("Indica a natureza do trabalho.")
+        return value
+
+    def validate_ficheiros(self, value):
+        if sum(uploaded_file.size for uploaded_file in value) > MAX_WORK_FILES_TOTAL_SIZE:
+            raise serializers.ValidationError(
+                "O tamanho total dos ficheiros não pode exceder 50 MB."
+            )
+        for uploaded_file in value:
+            try:
+                validate_work_file(uploaded_file)
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError(exc.detail) from exc
         return value
 
     def validate_material_ids(self, value):
