@@ -4,6 +4,7 @@ class AppRouteNames {
   static const String mainPath = '/pagina-principal';
   static const String adminPath = '/admin';
   static const String clientPath = '/cliente';
+  static const String collaboratorPath = '/colaborador';
   static const String adminTrabalhosPath = '/admin/trabalhos';
   static const String adminTrabalhoDetalhePath = '/admin/trabalhos/detalhe';
   static const String adminCriarTrabalhoPath = '/admin/trabalhos/criar';

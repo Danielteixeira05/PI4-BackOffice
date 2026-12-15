@@ -31,6 +31,49 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
+### Arranque no terminal integrado do VS Code (Windows)
+
+Abre dois terminais PowerShell no VS Code, a partir da pasta do projeto. Se ainda
+não existir o ambiente virtual, cria-o e instala as dependências uma vez:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+Confirma que o `.env` contém `DJANGO_SECRET_KEY` e que `DATABASE_URL` está vazio
+para usar a base SQLite local. No primeiro terminal, inicia o backend:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python manage.py check
+python manage.py runserver 127.0.0.1:8000
+```
+
+No segundo terminal, inicia a app Flutter Web:
+
+```powershell
+cd .\mobile
+flutter pub get
+flutter run -d web-server --web-hostname 127.0.0.1 --web-port 7357
+```
+
+Abre <http://127.0.0.1:7357/> no navegador. A API fica em
+<http://127.0.0.1:8000/>. Mantém ambos os terminais abertos; usa `Ctrl+C` em
+cada um para parar os servidores. Se o PowerShell bloquear a ativação do
+ambiente virtual, executa o Django diretamente com
+`.\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000`.
+
+Para executar a app Android num emulador, lista os emuladores com
+`flutter emulators`, inicia um com `flutter emulators --launch <ID>` e consulta
+o identificador disponível com `flutter devices`. Depois, em `mobile`, executa
+`flutter run -d <DEVICE_ID>`. O emulador Android usa `10.0.2.2` para aceder ao
+backend do computador. Esta execução requer Android SDK/NDK instalados. Neste
+checkout, a build Android também requer atualizar o Android Gradle Plugin de
+9.1.0 para pelo menos 9.1.1 e instalar o NDK 28.2.13676358; isto não afeta o
+arranque Flutter Web acima.
+
 ### Objetos SQL no PostgreSQL/Neon
 
 As consultas ORM continuam a funcionar nos dois motores. No Neon, o Django

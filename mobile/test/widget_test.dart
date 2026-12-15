@@ -15,6 +15,7 @@ import 'package:ficha7_app/pages/route_names.dart';
 import 'package:ficha7_app/pages/cliente/detalhe_pedido.dart';
 import 'package:ficha7_app/pages/cliente/pagina_principal.dart';
 import 'package:ficha7_app/pages/screens/criartrabalho.dart';
+import 'package:ficha7_app/pages/screens/home_colaborador.dart';
 import 'package:ficha7_app/pages/screens/home_admin.dart';
 import 'package:ficha7_app/pages/screens/login_screen.dart';
 import 'package:ficha7_app/pages/screens/trabalhos_admin.dart';
@@ -68,6 +69,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Bem-vindo de volta'), findsOneWidget);
+  });
+
+  testWidgets('Login does not ask the user to select a profile', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+
+    expect(find.byKey(const ValueKey('login-email')), findsOneWidget);
+    expect(find.byKey(const ValueKey('login-password')), findsOneWidget);
+    expect(find.text('Administrador'), findsNothing);
+    expect(find.text('Colaborador'), findsNothing);
+    expect(find.text('Cliente'), findsNothing);
   });
 
   testWidgets('Signs in with the API and opens the administrator page', (
@@ -154,8 +167,6 @@ void main() {
         routes: {AppRoutes.clientPath: (_) => const PortalClinicaPage()},
       ),
     );
-    await tester.tap(find.text('Cliente'));
-    await tester.pump();
     await tester.enterText(
       find.byKey(const ValueKey('login-email')),
       'cliente@example.com',
@@ -181,6 +192,59 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('este perfil ainda não tem'), findsNothing);
+  });
+
+  testWidgets('Signs in with the API and opens the collaborator dashboard', (
+    WidgetTester tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/v1/auth/token/') {
+        return http.Response(
+          jsonEncode({'access': 'access-token', 'refresh': 'refresh-token'}),
+          200,
+        );
+      }
+      return http.Response(
+        jsonEncode({
+          'id': 44,
+          'email': 'colaborador@example.com',
+          'perfil': 'colaborador',
+          'permissoes': <String>[],
+        }),
+        200,
+      );
+    });
+    addTearDown(client.close);
+    addTearDown(() => AuthApi.currentSession = null);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(
+          authApi: AuthApi(
+            client: client,
+            baseUri: Uri.parse('https://api.example.test/api/v1/'),
+          ),
+        ),
+        routes: {
+          AppRoutes.collaboratorPath: (_) => const HomeColaboradorPage(),
+        },
+      ),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('login-email')),
+      'colaborador@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('login-password')),
+      'secret',
+    );
+    await tester.ensureVisible(find.text('Aceder ao sistema'));
+    await tester.tap(find.text('Aceder ao sistema'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HomeColaboradorPage), findsOneWidget);
+    expect(find.text('Área do colaborador'), findsOneWidget);
+    expect(AuthApi.currentSession?.user.profile, 'colaborador');
   });
 
   testWidgets('Shows notes and files shared with the client', (
