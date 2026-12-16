@@ -286,7 +286,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(HomeColaboradorPage), findsOneWidget);
-    expect(find.text('Área do colaborador'), findsOneWidget);
+    expect(find.text('Trabalhos'), findsNWidgets(2));
     expect(AuthApi.currentSession?.user.profile, 'colaborador');
   });
 

@@ -718,6 +718,7 @@ html[data-theme="light"] body.admin-page {
     gap: clamp(0.15rem, 0.4vh, 0.3rem);
     margin-top: auto;
     padding-top: clamp(0.35rem, 0.8vh, 0.6rem);
+    padding-bottom: clamp(0.8rem, 1.6vh, 1rem);
 }
 
 .sidebar-user {
@@ -863,23 +864,6 @@ html[data-theme="light"] body.admin-page {
     width: 1.05rem;
     height: 1.05rem;
     flex: 0 0 1.05rem;
-}
-
-.sidebar-attribution {
-    display: grid;
-    gap: 0.15rem;
-    margin: 0;
-    color: var(--text-faint);
-    font-size: clamp(0.38rem, 0.7vh, 0.46rem);
-    letter-spacing: 0.14em;
-    line-height: 1.4;
-    text-align: center;
-}
-
-.sidebar-attribution strong {
-    color: var(--muted);
-    font-size: clamp(0.46rem, 0.8vh, 0.54rem);
-    letter-spacing: 0.18em;
 }
 
 .admin-main {
@@ -4294,15 +4278,8 @@ html[data-theme="light"] .creation-field input[type="date"] {
         font-size: 0.62rem;
     }
 
-    .sidebar-attribution {
-        font-size: 0.34rem;
-    }
-
-    .sidebar-attribution strong {
-        font-size: 0.42rem;
-    }
-
-    .admin-page .theme-toggle {
+    .admin-page .theme-toggle,
+    body.role-portal-page .theme-toggle {
         bottom: 0.55rem;
         min-height: 2.4rem;
         padding-block: 0.25rem;
@@ -4391,15 +4368,8 @@ html[data-theme="light"] .creation-field input[type="date"] {
         font-size: 0.56rem;
     }
 
-    .sidebar-attribution {
-        font-size: 0.3rem;
-    }
-
-    .sidebar-attribution strong {
-        font-size: 0.36rem;
-    }
-
-    .admin-page .theme-toggle {
+    .admin-page .theme-toggle,
+    body.role-portal-page .theme-toggle {
         bottom: 0.4rem;
         min-height: 2rem;
     }
@@ -4445,7 +4415,8 @@ html[data-theme="light"] .creation-field input[type="date"] {
     }
 }
 
-.admin-page .theme-toggle {
+.admin-page .theme-toggle,
+body.role-portal-page .theme-toggle {
     right: auto;
     bottom: 1.15rem;
     left: 1.8rem;
@@ -4460,12 +4431,14 @@ html[data-theme="light"] .creation-field input[type="date"] {
     box-shadow: none;
 }
 
-.admin-page .theme-toggle:hover {
+.admin-page .theme-toggle:hover,
+body.role-portal-page .theme-toggle:hover {
     background: rgb(211 177 91 / 8%);
 }
 
 @media (max-width: 1100px) {
-    .admin-page .theme-toggle {
+    .admin-page .theme-toggle,
+    body.role-portal-page .theme-toggle {
         left: 1rem;
         width: calc(var(--sidebar-width) - 2rem);
     }
@@ -5253,8 +5226,8 @@ html[data-theme="light"] .creation-field input[type="date"] {
 }
 
 body.role-portal-page {
+    --sidebar-width: clamp(12rem, 25.2vw, 25.5rem);
     --portal-bg: #09090b;
-    --portal-sidebar: #0e0e10;
     --portal-panel: #171719;
     --portal-panel-raised: #1c1c1e;
     --portal-line: #2b2b2e;
@@ -5269,7 +5242,6 @@ body.role-portal-page {
 
 html[data-theme="light"] body.role-portal-page {
     --portal-bg: #f5f6f8;
-    --portal-sidebar: #fff;
     --portal-panel: #fff;
     --portal-panel-raised: #f1f3f5;
     --portal-line: #dfe2e6;
@@ -5280,153 +5252,44 @@ html[data-theme="light"] body.role-portal-page {
 }
 
 .role-portal-shell {
-    display: grid;
     min-height: 100vh;
-    grid-template-columns: 13.75rem minmax(0, 1fr);
     background: var(--portal-bg);
     color: var(--portal-text);
 }
 
-.portal-sidebar {
-    position: sticky;
-    top: 0;
-    display: flex;
-    height: 100vh;
-    min-height: 38rem;
-    flex-direction: column;
-    padding: 1.1rem 0.7rem 0.8rem;
-    border-right: 1px solid var(--portal-line);
-    background: var(--portal-sidebar);
-}
-
-.portal-brand {
-    display: flex;
-    min-height: 3.2rem;
-    align-items: center;
-    gap: 0.65rem;
-    margin: 0 0 1.25rem;
-    color: var(--portal-text);
+.role-portal-page .sidebar-brand {
     text-decoration: none;
 }
 
-.portal-brand-mark {
-    display: grid;
-    width: 2rem;
-    height: 2rem;
-    flex: 0 0 2rem;
-    place-items: center;
-    border-radius: 50%;
-    background: var(--portal-gold);
-    color: #14120b;
-    font-family: var(--font-display);
-    font-size: 1.35rem;
-    font-weight: 700;
-}
-
-.portal-brand strong,
-.portal-brand small {
-    display: block;
-}
-
-.portal-brand strong {
-    color: var(--portal-gold);
-    font-family: var(--font-display);
-    font-size: 0.64rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-}
-
-.portal-brand small {
-    margin-top: 0.2rem;
-    color: var(--portal-muted);
-    font-size: 0.43rem;
-    letter-spacing: 0.09em;
-}
-
-.portal-role-badge {
-    display: flex;
-    min-height: 2.1rem;
-    align-items: center;
-    gap: 0.55rem;
-    margin: 0 0 0.8rem;
-    padding: 0.4rem 0.55rem;
-    border: 1px solid rgb(8 197 210 / 33%);
-    border-radius: 0.35rem;
-    background: rgb(8 197 210 / 7%);
-    color: var(--portal-cyan);
-    font-size: 0.55rem;
-    font-weight: 750;
-    letter-spacing: 0.08em;
-}
-
-.portal-sidebar-nav {
-    display: grid;
-    gap: 0.25rem;
-}
-
-.portal-nav-item {
-    position: relative;
-    display: flex;
-    min-height: 2.65rem;
-    align-items: center;
-    gap: 0.65rem;
-    padding: 0.55rem 0.65rem;
-    border: 1px solid transparent;
-    border-radius: 0.35rem;
+.role-portal-page .sidebar-link {
+    width: 100%;
+    justify-content: flex-start;
     background: transparent;
-    color: var(--portal-muted);
     cursor: pointer;
-    font-size: 0.7rem;
+    font-family: var(--font-display);
     text-align: left;
-    transition: background 130ms ease, color 130ms ease, border-color 130ms ease;
 }
 
-.portal-nav-item > span:first-child {
-    width: 1rem;
-    color: currentColor;
-    font-size: 1rem;
-    text-align: center;
-}
-
-.portal-nav-item:hover,
-.portal-nav-item.active {
-    border-color: rgb(215 180 63 / 16%);
-    background: rgb(215 180 63 / 8%);
-    color: var(--portal-gold);
+.role-portal-page .sidebar-link:focus-visible {
+    outline-offset: -2px;
 }
 
 .portal-nav-count {
     display: inline-grid;
     min-width: 1.2rem;
     height: 1.2rem;
+    flex: 0 0 auto;
     margin-left: auto;
     place-items: center;
     border-radius: 99px;
     background: #d93b4a;
-    color: white;
+    color: #fff;
     font-size: 0.58rem;
     font-weight: 700;
 }
 
 .portal-nav-count[hidden] {
     display: none;
-}
-
-.portal-sidebar-bottom {
-    display: grid;
-    gap: 0.65rem;
-    margin-top: auto;
-}
-
-.portal-user-card {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.55rem;
-    border: 1px solid var(--portal-line);
-    border-radius: 0.4rem;
-    background: var(--portal-panel);
 }
 
 .portal-avatar {
@@ -5443,55 +5306,9 @@ html[data-theme="light"] body.role-portal-page {
     font-weight: 800;
 }
 
-.portal-user-card > span:last-child,
-.portal-user-card strong,
-.portal-user-card small {
-    min-width: 0;
-}
-
-.portal-user-card strong,
-.portal-user-card small {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.portal-user-card strong {
-    color: var(--portal-text);
-    font-size: 0.61rem;
-}
-
-.portal-user-card small {
-    margin-top: 0.16rem;
-    color: var(--portal-muted);
-    font-size: 0.53rem;
-}
-
-.portal-logout {
-    justify-self: start;
-    padding: 0.25rem 0.55rem;
-    border: 0;
-    background: transparent;
-    color: var(--portal-muted);
-    cursor: pointer;
-    font-size: 0.62rem;
-}
-
-.portal-logout:hover {
-    color: var(--portal-gold);
-}
-
-.portal-footer-note {
-    padding: 0.2rem 0.55rem;
-    color: var(--portal-muted);
-    font-size: 0.43rem;
-    letter-spacing: 0.08em;
-    line-height: 1.5;
-}
-
 .role-portal-main {
     min-width: 0;
+    margin-left: var(--sidebar-width);
 }
 
 .portal-topbar {
@@ -6362,36 +6179,71 @@ html[data-theme="light"] .portal-input[type="date"] {
 
 @media (max-width: 760px) {
     .role-portal-shell {
-        grid-template-columns: 1fr;
+        display: block;
     }
 
-    .portal-sidebar {
+    body.role-portal-page {
+        --sidebar-width: clamp(12rem, 25.2vw, 17rem);
+    }
+
+    .role-portal-page .sidebar {
         position: relative;
+        inset: auto;
+        width: auto;
         height: auto;
         min-height: 0;
-        padding: 0.7rem;
         border-right: 0;
-        border-bottom: 1px solid var(--portal-line);
+        border-bottom: 1px solid var(--line);
     }
 
-    .portal-brand {
+    .role-portal-main {
+        margin-left: 0;
+    }
+
+    .role-portal-page .sidebar-body {
+        height: auto;
+        min-height: 0;
+        overflow: visible;
+        padding: 0.7rem;
+    }
+
+    .role-portal-page .sidebar-brand {
         margin-bottom: 0.7rem;
     }
 
-    .portal-role-badge,
-    .portal-sidebar-bottom {
+    .role-portal-page .sidebar-role,
+    .role-portal-page .sidebar-bottom {
         display: none;
     }
 
-    .portal-sidebar-nav {
+    .role-portal-page .sidebar-nav {
         display: flex;
+        flex-wrap: nowrap;
         gap: 0.25rem;
         overflow-x: auto;
+        padding-bottom: 0.1rem;
     }
 
-    .portal-nav-item {
+    .role-portal-page .sidebar-link {
+        width: auto;
         min-width: max-content;
         min-height: 2.2rem;
+        padding: 0.4rem 0.55rem;
+        font-size: 0.7rem;
+    }
+
+    .role-portal-page .nav-icon {
+        width: 1rem;
+        height: 1rem;
+        flex-basis: 1rem;
+    }
+
+    body.role-portal-page .theme-toggle {
+        right: 0.75rem;
+        bottom: 0.75rem;
+        left: auto;
+        width: auto;
+        min-height: 2.7rem;
     }
 
     .portal-topbar {
