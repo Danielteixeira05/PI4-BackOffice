@@ -4,13 +4,19 @@ import { formatDate, statusTone } from "./admin-ui.js";
 const notice = document.querySelector("#client-notice");
 const navButtons = [...document.querySelectorAll("[data-client-view-button]")];
 const clientViews = [...document.querySelectorAll("[data-client-view]")];
+const orderFilesInput = document.querySelector("#client-order-files");
+const orderFilesList = document.querySelector("#client-order-selected-files");
 let currentUser;
 let profile;
 let works = [];
 let messages = [];
-let selectedWorkId = null;
+let ordersFilter = "";
 const selectedMaterials = new Set();
 const selectedTeeth = new Set();
+const selectedOrderFiles = [];
+const maximumOrderFiles = 5;
+const maximumOrderFileSize = 25 * 1024 * 1024;
+const maximumOrderFilesSize = 50 * 1024 * 1024;
 
 document.querySelector("#client-logout").addEventListener("click", () => {
     clearSession();
@@ -21,7 +27,30 @@ navButtons.forEach((button) => {
     button.addEventListener("click", () => showView(button.dataset.clientViewButton));
 });
 
+document.querySelectorAll("[data-client-dashboard-filter]").forEach((card) => {
+    const activate = () => {
+        const filter = card.dataset.clientDashboardFilter;
+        if (filter === "messages") {
+            showView("messages");
+        } else {
+            showView("orders", filter);
+        }
+    };
+    card.addEventListener("click", activate);
+    card.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            activate();
+        }
+    });
+});
+
+document.querySelector("#client-orders-clear-filter").addEventListener("click", () => {
+    showView("orders", "");
+});
+
 document.querySelector("#client-order-form").addEventListener("submit", submitOrder);
+orderFilesInput.addEventListener("change", addOrderFiles);
 document.querySelector("#client-order-cancel").addEventListener("click", () => showView("overview"));
 document.querySelector("#client-order-type-tabs").addEventListener("click", (event) => {
     const button = event.target.closest("[data-type-id]");
@@ -52,8 +81,18 @@ document.querySelector("#client-message-form").addEventListener("submit", submit
 document.querySelector("#client-billing-form").addEventListener("submit", saveBillingProfile);
 document.querySelector("#client-all-orders").addEventListener("click", handleOrderClick);
 document.querySelector("#client-overview-orders").addEventListener("click", handleOrderClick);
+document.querySelector("#client-all-orders").addEventListener("keydown", handleOrderKeydown);
+document.querySelector("#client-overview-orders").addEventListener("keydown", handleOrderKeydown);
 
-function showView(name) {
+const requestedView = new URLSearchParams(window.location.search).get("view");
+if (navButtons.some((button) => button.dataset.clientViewButton === requestedView)) {
+    showView(requestedView, new URLSearchParams(window.location.search).get("filtro") || "");
+}
+
+function showView(name, filter = "") {
+    if (name === "orders") {
+        ordersFilter = filter;
+    }
     navButtons.forEach((button) => {
         const selected = button.dataset.clientViewButton === name;
         button.classList.toggle("active", selected);
@@ -71,6 +110,26 @@ function showView(name) {
     };
     document.querySelector("#client-page-title").textContent = titles[name];
     document.querySelector("#client-breadcrumb").textContent = titles[name].toLocaleUpperCase("pt-PT");
+    const params = new URLSearchParams(window.location.search);
+    if (name === "overview") {
+        params.delete("view");
+    } else {
+        params.set("view", name);
+    }
+    if (name === "orders" && ordersFilter) {
+        params.set("filtro", ordersFilter);
+    } else {
+        params.delete("filtro");
+    }
+    const query = params.toString();
+    window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
+    );
+    if (name === "orders") {
+        renderOrders();
+    }
     setNotice("");
     if (name === "messages") {
         markIncomingMessagesRead();
@@ -80,6 +139,67 @@ function showView(name) {
 function setNotice(message, isError = false) {
     notice.textContent = message;
     notice.classList.toggle("portal-notice-error", isError);
+}
+
+function renderOrderFiles() {
+    orderFilesList.replaceChildren();
+    selectedOrderFiles.forEach(({ file }, index) => {
+        const chip = makeElement("span", "selected-item");
+        const name = makeElement(
+            "span",
+            "",
+            `${file.name} · ${(file.size / (1024 * 1024)).toFixed(2)} MB`,
+        );
+        const remove = makeElement("button", "", "×");
+        remove.type = "button";
+        remove.setAttribute("aria-label", `Remover ${file.name}`);
+        remove.addEventListener("click", () => {
+            selectedOrderFiles.splice(index, 1);
+            renderOrderFiles();
+        });
+        chip.append(name, remove);
+        orderFilesList.append(chip);
+    });
+}
+
+function addOrderFiles(event) {
+    const input = event.currentTarget;
+    const files = [...input.files];
+    let validationMessage = "";
+    let acceptedCount = 0;
+    input.value = "";
+
+    for (const file of files) {
+        if (selectedOrderFiles.length >= maximumOrderFiles) {
+            validationMessage = `Podes anexar no máximo ${maximumOrderFiles} ficheiros.`;
+            break;
+        }
+        if (!file.size) {
+            validationMessage ||= `O ficheiro "${file.name}" está vazio.`;
+            continue;
+        }
+        if (file.size > maximumOrderFileSize) {
+            validationMessage ||= `"${file.name}" excede o limite de 25 MB.`;
+            continue;
+        }
+        const totalSize = selectedOrderFiles.reduce(
+            (total, selected) => total + selected.file.size,
+            0,
+        );
+        if (totalSize + file.size > maximumOrderFilesSize) {
+            validationMessage = "O tamanho total dos ficheiros não pode exceder 50 MB.";
+            break;
+        }
+        selectedOrderFiles.push({ file });
+        acceptedCount += 1;
+    }
+
+    renderOrderFiles();
+    if (validationMessage) {
+        setNotice(validationMessage, true);
+    } else if (acceptedCount > 0) {
+        setNotice(`${selectedOrderFiles.length} ${selectedOrderFiles.length === 1 ? "ficheiro selecionado" : "ficheiros selecionados"}.`);
+    }
 }
 
 function makeElement(tag, className, text) {
@@ -123,10 +243,9 @@ function updateProfileUI() {
 }
 
 function updateStats() {
-    const completed = new Set(["Concluído", "Entregue", "concluido", "cancelado"]);
-    const activeWorks = works.filter((work) => !completed.has(work.estado));
+    const activeWorks = works.filter((work) => !isFinalClientWork(work));
     const processingWorks = works.filter((work) =>
-        ["Em Processamento", "Em Espera"].includes(work.estado),
+        (work.estado || "").toLocaleLowerCase("pt-PT") === "em processamento",
     );
     const unread = messages.filter((message) =>
         message.destinatario_id === currentUser.id && !message.lida_em,
@@ -146,6 +265,12 @@ function updateStats() {
 
 function createWorkRow(work) {
     const row = makeElement("tr");
+    row.dataset.workId = String(work.id);
+    row.tabIndex = 0;
+    row.setAttribute(
+        "aria-label",
+        `Abrir ficha do trabalho ${work.id}, ${work.paciente_nome || "paciente por identificar"}`,
+    );
     const patientCell = makeElement("td");
     const patient = makeElement("strong", "client-order-patient", work.paciente_nome || "Paciente por identificar");
     const description = makeElement(
@@ -153,7 +278,10 @@ function createWorkRow(work) {
         "",
         `#TR ${work.id} · ${work.tipo_trabalho_nome || work.natureza || "Trabalho"}`,
     );
-    patientCell.append(patient, description);
+    const patientLink = makeElement("a", "client-order-row-link");
+    patientLink.href = `/cliente/trabalhos/${work.id}/`;
+    patientLink.append(patient, description);
+    patientCell.append(patientLink);
     const stateCell = makeElement("td");
     stateCell.append(makeElement("span", `status-pill ${statusTone(work.estado)}`, work.estado || "Sem estado"));
     const consultationCell = makeElement(
@@ -175,122 +303,75 @@ function renderOrders() {
     for (const selector of ["#client-overview-orders", "#client-all-orders"]) {
         const body = document.querySelector(selector);
         body.replaceChildren();
-        if (works.length === 0) {
+        const list = selector === "#client-all-orders"
+            ? works.filter((work) => matchesOrdersFilter(work, ordersFilter))
+            : works;
+        if (selector === "#client-all-orders") {
+            const labels = {
+                active: "Pedidos ativos",
+                processing: "Pedidos em processamento",
+            };
+            const label = labels[ordersFilter] || "Todos os pedidos";
+            document.querySelector("#client-orders-filter-label").textContent =
+                `${label} · ${list.length}`;
+            document.querySelector("#client-orders-clear-filter").hidden = !ordersFilter;
+        }
+        if (list.length === 0) {
             const row = makeElement("tr");
-            row.append(makeElement("td", "portal-table-placeholder", "Ainda não existem pedidos associados à tua clínica."));
+            const message = works.length === 0
+                ? "Ainda não existem pedidos associados à tua clínica."
+                : "Não existem trabalhos para este filtro.";
+            row.append(makeElement("td", "portal-table-placeholder", message));
             row.firstElementChild.colSpan = 4;
             body.append(row);
             continue;
         }
-        works.forEach((work) => body.append(createWorkRow(work)));
+        list.forEach((work) => body.append(createWorkRow(work)));
     }
+}
+
+function matchesOrdersFilter(work, filter) {
+    if (filter === "active") {
+        return !isFinalClientWork(work);
+    }
+    if (filter === "processing") {
+        return (work.estado || "").toLocaleLowerCase("pt-PT") === "em processamento";
+    }
+    return true;
+}
+
+function isFinalClientWork(work) {
+    const state = (work.estado || "").toLocaleLowerCase("pt-PT");
+    return state.includes("conclu")
+        || state.includes("entreg")
+        || state.includes("cancel");
 }
 
 function handleOrderClick(event) {
-    const button = event.target.closest("[data-work-id]");
-    if (!button) {
+    if (event.target.closest("a[href]")) {
         return;
     }
-    const work = works.find((item) => item.id === Number(button.dataset.workId));
+    const row = event.target.closest("tr[data-work-id]");
+    if (!row) {
+        return;
+    }
+    openWorkDetail(row.dataset.workId);
+}
+
+function handleOrderKeydown(event) {
+    if (
+        event.target.matches("tr[data-work-id]")
+        && (event.key === "Enter" || event.key === " ")
+    ) {
+        event.preventDefault();
+        openWorkDetail(event.target.dataset.workId);
+    }
+}
+
+function openWorkDetail(workId) {
+    const work = works.find((item) => item.id === Number(workId));
     if (work) {
-        showOrderDetail(work);
-    }
-}
-
-async function showOrderDetail(work) {
-    selectedWorkId = work.id;
-    const detail = document.querySelector("#client-order-detail");
-    detail.hidden = false;
-    detail.replaceChildren(makeElement("p", "portal-empty-state", "A carregar detalhe do pedido…"));
-    let sharedContent;
-    try {
-        sharedContent = await apiRequest(`/api/v1/trabalhos/${work.id}/partilhado/`);
-    } catch (error) {
-        detail.replaceChildren(makeElement("p", "portal-notice-error", error.message || "Não foi possível carregar o pedido."));
-        return;
-    }
-    if (selectedWorkId !== work.id) {
-        return;
-    }
-    detail.replaceChildren();
-    const heading = makeElement("div", "portal-card-heading");
-    const copy = makeElement("div");
-    copy.append(
-        makeElement("p", "portal-kicker", `TRABALHO #${work.id}`),
-        makeElement("h2", "", work.tipo_trabalho_nome || work.natureza || "Trabalho"),
-        makeElement("p", "", work.paciente_nome || "Paciente por identificar"),
-    );
-    heading.append(copy, makeElement("span", `status-pill ${statusTone(work.estado)}`, work.estado || "Sem estado"));
-    detail.append(heading);
-    const grid = makeElement("div", "client-order-detail-grid");
-    const values = [
-        ["Natureza", work.natureza],
-        ["Materiais", (work.materiais || []).join(", ")],
-        ["Cor", work.cor],
-        ["Próxima consulta", formatDate(work.data_proxima_consulta, "Sem data registada")],
-        ["Prazo de entrega", formatDate(work.data_limite, "Sem prazo registado")],
-        ["Observações", work.observacoes],
-    ];
-    values.forEach(([label, value]) => {
-        const item = makeElement("div", "staff-detail-field");
-        item.append(makeElement("small", "", label), makeElement("strong", "", value || "—"));
-        grid.append(item);
-    });
-    detail.append(grid);
-
-    const sharedNotes = makeElement("div", "staff-note-list");
-    if ((sharedContent.notas || []).length) {
-        sharedContent.notas.forEach((note) => {
-            const item = makeElement("article", "staff-note-item");
-            item.append(
-                makeElement("p", "", note.conteudo),
-                makeElement("small", "", `${note.autor} · ${formatDate(note.criada_em?.slice(0, 10), "Data não registada")}`),
-            );
-            sharedNotes.append(item);
-        });
-    } else {
-        sharedNotes.append(makeElement("p", "portal-empty-state", "Ainda não existem notas partilhadas."));
-    }
-    detail.append(makePortalDetailSection("Notas do laboratório", sharedNotes));
-
-    const sharedFiles = makeElement("div", "staff-file-list");
-    if ((sharedContent.ficheiros || []).length) {
-        sharedContent.ficheiros.forEach((file) => {
-            const item = makeElement("div", "staff-file-item");
-            const download = makeElement("button", "portal-small-button", `Transferir · ${file.nome}`);
-            download.type = "button";
-            download.addEventListener("click", () => downloadSharedFile(file));
-            item.append(makeElement("span", "staff-file-icon", "▤"), download);
-            sharedFiles.append(item);
-        });
-    } else {
-        sharedFiles.append(makeElement("p", "portal-empty-state", "Ainda não existem ficheiros partilhados."));
-    }
-    detail.append(makePortalDetailSection("Ficheiros partilhados", sharedFiles));
-    if (selectedWorkId === work.id) {
-        detail.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
-}
-
-function makePortalDetailSection(title, content) {
-    const section = makeElement("section", "staff-detail-section");
-    section.append(makeElement("h3", "", title), content);
-    return section;
-}
-
-async function downloadSharedFile(file) {
-    try {
-        const blob = await apiRequest(file.url, { responseType: "blob" });
-        const objectUrl = URL.createObjectURL(blob);
-        const link = makeElement("a");
-        link.href = objectUrl;
-        link.download = file.nome;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-    } catch (error) {
-        setNotice(error.message || "Não foi possível transferir o ficheiro.", true);
+        window.location.assign(`/cliente/trabalhos/${work.id}/`);
     }
 }
 
@@ -350,12 +431,18 @@ function buildClientOdontogram() {
     const upper = [18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28];
     const lower = [48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38];
 
-    for (const rowNumbers of [upper, lower]) {
+    for (const [arch, rowNumbers] of [["upper", upper], ["lower", lower]]) {
         const row = makeElement("div", "odontogram-row");
-        for (const number of rowNumbers) {
+        row.dataset.arch = arch;
+        rowNumbers.forEach((number, index) => {
             const button = makeElement("button", "tooth");
             button.type = "button";
             button.dataset.tooth = String(number);
+            const curveOffset = Math.round((7.5 - Math.abs(index - 7.5)) * 1.5);
+            button.style.setProperty(
+                "--arch-offset",
+                `${arch === "upper" ? curveOffset : -curveOffset}px`,
+            );
             button.setAttribute("aria-label", `Dente ${number}`);
             button.setAttribute("aria-pressed", "false");
             button.title = `Dente ${number}`;
@@ -372,7 +459,7 @@ function buildClientOdontogram() {
                 }
             });
             row.append(button);
-        }
+        });
         odontogram.append(row);
     }
 
@@ -468,7 +555,7 @@ async function submitOrder(event) {
         return;
     }
     const age = formData.get("paciente_idade");
-    const body = {
+    const payload = {
         paciente_nome: formData.get("paciente_nome"),
         paciente_idade: age ? Number(age) : null,
         paciente_sexo: formData.get("paciente_sexo"),
@@ -482,11 +569,30 @@ async function submitOrder(event) {
         data_limite: formData.get("data_limite") || null,
         prioridade: formData.get("prioridade"),
     };
+    let body = payload;
+    if (selectedOrderFiles.length) {
+        body = new FormData();
+        for (const [key, value] of Object.entries(payload)) {
+            if (value === null || value === undefined) continue;
+            if (Array.isArray(value)) {
+                value.forEach((item, index) => {
+                    body.append(`${key}[${index}]`, String(item));
+                });
+            } else {
+                body.append(key, String(value));
+            }
+        }
+        selectedOrderFiles.forEach(({ file }) => {
+            body.append("ficheiros", file, file.name);
+        });
+    }
     submit.disabled = true;
     setNotice("A enviar o pedido…");
     try {
         await apiRequest("/api/v1/cliente/pedidos/", { method: "POST", body });
         form.reset();
+        selectedOrderFiles.splice(0, selectedOrderFiles.length);
+        renderOrderFiles();
         selectedMaterials.clear();
         renderMaterials();
         selectedTeeth.clear();

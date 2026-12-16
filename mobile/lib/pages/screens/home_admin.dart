@@ -417,8 +417,9 @@ class _HomeAdminPageState extends State<HomeAdminPage> {
               child: _buildKpiCard(
                 _aCarregar
                     ? '…'
-                    : '${_contarEstado((estado) => estado.contains('pendente') || estado.contains('avalia'))}',
+                    : '${_contarEstado((estado) => estado.contains('pendente') || estado.contains('avalia') || estado.contains('aceitar'))}',
                 'Por aceitar',
+                'pending',
               ),
             ),
             const SizedBox(width: 12),
@@ -426,8 +427,9 @@ class _HomeAdminPageState extends State<HomeAdminPage> {
               child: _buildKpiCard(
                 _aCarregar
                     ? '…'
-                    : '${_contarEstado((estado) => estado.contains('process') || estado.contains('prova'))}',
+                    : '${_contarEstado((estado) => estado.contains('process') || estado.contains('progres') || estado.contains('prova'))}',
                 'Em produção',
+                'production',
               ),
             ),
           ],
@@ -441,6 +443,7 @@ class _HomeAdminPageState extends State<HomeAdminPage> {
                     ? '…'
                     : '${_contarEstado((estado) => estado.contains('espera') || estado.contains('standby'))}',
                 'Em standby',
+                'waiting',
               ),
             ),
             const SizedBox(width: 12),
@@ -448,8 +451,9 @@ class _HomeAdminPageState extends State<HomeAdminPage> {
               child: _buildKpiCard(
                 _aCarregar
                     ? '…'
-                    : '${_contarEstado((estado) => estado.contains('conclu'))}',
+                    : '${_contarEstado((estado) => estado.contains('conclu') || estado.contains('entreg'))}',
                 'Concluídos',
+                'completed',
               ),
             ),
           ],
@@ -458,28 +462,41 @@ class _HomeAdminPageState extends State<HomeAdminPage> {
     );
   }
 
-  Widget _buildKpiCard(String count, String label) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: cardDark,
+  Widget _buildKpiCard(String count, String label, String filter) {
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: borderDark),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            count,
-            style: const TextStyle(
-              color: goldPrimary,
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-            ),
+        onTap: () =>
+            Navigator.of(context)
+                .pushNamed(AppRouteNames.adminTrabalhosPath, arguments: filter),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: cardDark,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: borderDark),
           ),
-          const SizedBox(height: 6),
-          Text(label, style: const TextStyle(color: textGrey, fontSize: 12)),
-        ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                count,
+                style: const TextStyle(
+                  color: goldPrimary,
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                style: const TextStyle(color: textGrey, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

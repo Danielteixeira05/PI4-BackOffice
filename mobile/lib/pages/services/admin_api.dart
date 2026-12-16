@@ -6,6 +6,13 @@ import 'package:ficha7_app/pages/services/auth_api.dart';
 import 'package:ficha7_app/pages/services/cliente_api.dart';
 import 'package:http/http.dart' as http;
 
+class AnexoTrabalhoAdmin {
+  const AnexoTrabalhoAdmin({required this.nome, required this.bytes});
+
+  final String nome;
+  final List<int> bytes;
+}
+
 class AdminTrabalho {
   const AdminTrabalho({
     required this.id,
@@ -100,6 +107,7 @@ class AdminApi {
 
   static final AdminApi instance = AdminApi();
   static const _requestTimeout = Duration(seconds: 15);
+  static const _uploadTimeout = Duration(minutes: 2);
 
   final http.Client _client;
   final Uri _baseUri;
@@ -173,25 +181,57 @@ class AdminApi {
     DateTime? dataConsulta,
     String? notas,
     String? cor,
-  }) {
+    List<AnexoTrabalhoAdmin> ficheiros = const [],
+  }) async {
+    final payload = <String, Object?>{
+      'client_id': clienteId,
+      'patient_name': pacienteNome,
+      'patient_age': idade,
+      'patient_sex': sexo,
+      'work_type': tipoTrabalho,
+      'nature': natureza,
+      'materials': materiais,
+      'tooth_numbers': dentes,
+      'consultation_date': dataConsulta?.toIso8601String().split('T').first,
+      'notes': notas ?? '',
+      'shade': cor ?? '',
+    };
+
+    if (ficheiros.isEmpty) {
+      return _sendObject(
+        _client.post(
+          _endpoint('trabalhos/criar/'),
+          headers: {..._headers, 'Content-Type': 'application/json'},
+          body: jsonEncode(payload),
+        ),
+      );
+    }
+
+    final request = http.MultipartRequest('POST', _endpoint('trabalhos/criar/'))
+      ..headers.addAll(_headers);
+    for (final entry in payload.entries) {
+      final value = entry.value;
+      if (value == null) continue;
+      if (value is List) {
+        for (var index = 0; index < value.length; index++) {
+          request.fields['${entry.key}[$index]'] = value[index].toString();
+        }
+      } else {
+        request.fields[entry.key] = value.toString();
+      }
+    }
+    for (final ficheiro in ficheiros) {
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'ficheiros',
+          ficheiro.bytes,
+          filename: ficheiro.nome,
+        ),
+      );
+    }
     return _sendObject(
-      _client.post(
-        _endpoint('trabalhos/criar/'),
-        headers: {..._headers, 'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'client_id': clienteId,
-          'patient_name': pacienteNome,
-          'patient_age': idade,
-          'patient_sex': sexo,
-          'work_type': tipoTrabalho,
-          'nature': natureza,
-          'materials': materiais,
-          'tooth_numbers': dentes,
-          'consultation_date': dataConsulta?.toIso8601String().split('T').first,
-          'notes': notas ?? '',
-          'shade': cor ?? '',
-        }),
-      ),
+      _client.send(request).then(http.Response.fromStream),
+      timeout: _uploadTimeout,
     );
   }
 
@@ -257,18 +297,22 @@ class AdminApi {
   }
 
   Future<Map<String, dynamic>> _sendObject(
-    Future<http.Response> request,
-  ) async {
-    final decoded = _decode(await _send(request));
+    Future<http.Response> request, {
+    Duration timeout = _requestTimeout,
+  }) async {
+    final decoded = _decode(await _send(request, timeout: timeout));
     if (decoded is! Map<String, dynamic>) {
       throw const AuthApiException('A API devolveu uma resposta inválida.');
     }
     return decoded;
   }
 
-  Future<http.Response> _send(Future<http.Response> request) async {
+  Future<http.Response> _send(
+    Future<http.Response> request, {
+    Duration timeout = _requestTimeout,
+  }) async {
     try {
-      return await request.timeout(_requestTimeout);
+      return await request.timeout(timeout);
     } on TimeoutException {
       throw const AuthApiException('A ligação à API excedeu o tempo limite.');
     } on http.ClientException {

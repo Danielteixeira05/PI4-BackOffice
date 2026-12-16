@@ -143,11 +143,17 @@
             </div>
             <label class="upload-zone" for="work-files">
                 <span class="upload-icon" aria-hidden="true">↑</span>
-                <strong>Carregamento de ficheiros indisponível</strong>
-                <small>STL, PDF, JPG ou PNG</small>
+                <strong>Selecionar fotografias ou ficheiros</strong>
+                <small>JPG, PNG, GIF, WebP, PDF, STL, OBJ, PLY ou 3MF</small>
             </label>
-            <p class="creation-field-note">Os anexos ainda não são enviados nem guardados. Os restantes dados do trabalho são guardados no Neon.</p>
-            <input id="work-files" type="file" accept=".stl,.pdf,.jpg,.jpeg,.png" multiple disabled hidden>
+            <input id="work-files" type="file"
+                   accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.stl,.obj,.ply,.3mf"
+                   multiple hidden>
+            <div class="selected-items" id="selected-work-files" aria-live="polite"></div>
+            <p class="creation-field-note">
+                Até 5 ficheiros, com máximo de 25 MB por ficheiro e 50 MB no total.
+                Os anexos ficam associados ao trabalho.
+            </p>
             <div class="creation-field review-notes">
                 <label for="notes">Notas técnicas e observações</label>
                 <textarea id="notes" class="form-control" rows="4" placeholder="Indicações técnicas e observações..."></textarea>
@@ -177,5 +183,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{% static 'js/admin-create-work.js' %}?v=20261210-0001"></script>
+<script type="module" src="{% static 'js/admin-create-work.js' %}?v=20261216-0003"></script>
 {% endblock %}

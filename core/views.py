@@ -17,6 +17,14 @@ def client_portal(request):
     return render(request, "core/client_portal.html")
 
 
+def client_work_detail(request, pk):
+    return render(
+        request,
+        "core/client_work_detail.html",
+        {"work_id": pk},
+    )
+
+
 def dashboard(request):
     return render(
         request,

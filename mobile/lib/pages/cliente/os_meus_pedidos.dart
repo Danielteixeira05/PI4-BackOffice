@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../route_names.dart';
 import '../services/auth_api.dart';
 import '../services/cliente_api.dart';
+import '../services/trabalho_estado_filtro.dart';
 import '../theme/app_colors.dart';
 import 'cliente_widgets.dart';
 
@@ -11,10 +12,11 @@ import 'cliente_widgets.dart';
 /// Tem 4 estados possíveis: a carregar, erro, lista vazia e lista com dados.
 /// Puxar a lista para baixo volta a pedir os dados à API.
 class OsMeusPedidosPage extends StatefulWidget {
-  const OsMeusPedidosPage({super.key, this.clienteApi});
+  const OsMeusPedidosPage({super.key, this.clienteApi, this.filtroInicial});
 
   /// Permite injetar outra instância (útil em testes).
   final ClienteApi? clienteApi;
+  final String? filtroInicial;
 
   @override
   State<OsMeusPedidosPage> createState() => _OsMeusPedidosPageState();
@@ -26,6 +28,7 @@ class _OsMeusPedidosPageState extends State<OsMeusPedidosPage> {
   bool _aCarregar = true;
   String? _erro;
   List<Trabalho> _trabalhos = const [];
+  late String? _filtro = widget.filtroInicial;
 
   @override
   void initState() {
@@ -79,6 +82,12 @@ class _OsMeusPedidosPageState extends State<OsMeusPedidosPage> {
   }
 
   Widget _buildConteudo() {
+    final filtrados = _trabalhos
+        .where(
+          (trabalho) =>
+              TrabalhoEstadoFiltro.corresponde(_filtro, trabalho.estado),
+        )
+        .toList();
     // 1) A carregar (só na primeira vez; no "puxar para atualizar" a lista
     //    antiga fica visível e aparece o indicador do RefreshIndicator).
     if (_aCarregar && _trabalhos.isEmpty && _erro == null) {
@@ -101,36 +110,58 @@ class _OsMeusPedidosPageState extends State<OsMeusPedidosPage> {
           if (_erro != null)
             ClienteErro(mensagem: _erro!, onTentarDeNovo: _carregar)
           // 3) Lista vazia
-          else if (_trabalhos.isEmpty)
-            const ClienteVazio(
-              icone: Icons.receipt_long_outlined,
-              titulo: 'Ainda não tem pedidos',
-              descricao:
-                  'Quando enviar um pedido ao laboratório, '
-                  'ele aparece aqui.',
+          else if (filtrados.isEmpty)
+            Column(
+              children: [
+                ClienteVazio(
+                  icone: Icons.receipt_long_outlined,
+                  titulo: _filtro == null
+                      ? 'Ainda não tem pedidos'
+                      : 'Não existem pedidos neste filtro',
+                  descricao: _filtro == null
+                      ? 'Quando enviar um pedido ao laboratório, ele aparece aqui.'
+                      : 'Experimente ver todos os pedidos para consultar '
+                            'o histórico completo.',
+                ),
+                if (_filtro != null)
+                  TextButton(
+                    onPressed: () => setState(() => _filtro = null),
+                    child: const Text('Ver todos os pedidos'),
+                  ),
+              ],
             )
           // 4) Lista com dados
           else ...[
-           
-            const Text(
-              'Pedidos da entidade',
-              style: TextStyle(
-                color: AppColors.portalTextPrimary,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Pedidos da entidade',
+                    style: TextStyle(
+                      color: AppColors.portalTextPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                if (_filtro != null)
+                  TextButton(
+                    onPressed: () => setState(() => _filtro = null),
+                    child: const Text('Ver todos'),
+                  ),
+              ],
             ),
             const SizedBox(height: 2),
             Text(
-              'Histórico e produção em curso · ${_trabalhos.length} '
-              '${_trabalhos.length == 1 ? 'pedido' : 'pedidos'}',
+              '${_filtro == null ? 'Histórico e produção em curso' : TrabalhoEstadoFiltro.label(_filtro)} · ${filtrados.length} '
+              '${filtrados.length == 1 ? 'pedido' : 'pedidos'}',
               style: const TextStyle(
                 color: AppColors.portalTextMuted,
                 fontSize: 12,
               ),
             ),
             const SizedBox(height: 12),
-            for (final trabalho in _trabalhos) ...[
+            for (final trabalho in filtrados) ...[
               _PedidoCard(
                 trabalho: trabalho,
                 onTap: () => _abrirDetalhe(trabalho),

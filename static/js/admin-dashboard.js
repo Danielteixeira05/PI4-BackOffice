@@ -213,6 +213,12 @@ async function loadDashboard() {
 
         configureStaffArea(user);
         const canAccessReception = hasCapability(user, "rececao_trabalhos");
+        const pendingCard = document.querySelector("#metric-pending-card");
+        if (!canAccessReception) {
+            pendingCard.removeAttribute("href");
+            pendingCard.setAttribute("aria-disabled", "true");
+            pendingCard.setAttribute("tabindex", "-1");
+        }
         const [works, orders] = await Promise.all([
             apiRequest("/api/v1/trabalhos/"),
             canAccessReception

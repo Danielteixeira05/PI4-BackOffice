@@ -901,6 +901,24 @@ class TrabalhoCreateSerializer(serializers.Serializer):
         child=serializers.IntegerField(min_value=11, max_value=48),
         required=False,
     )
+    ficheiros = serializers.ListField(
+        child=serializers.FileField(),
+        required=False,
+        allow_empty=True,
+        max_length=MAX_WORK_FILES_PER_UPLOAD,
+    )
+
+    def validate_ficheiros(self, value):
+        if sum(uploaded_file.size for uploaded_file in value) > MAX_WORK_FILES_TOTAL_SIZE:
+            raise serializers.ValidationError(
+                "O tamanho total dos ficheiros não pode exceder 50 MB."
+            )
+        for uploaded_file in value:
+            try:
+                validate_work_file(uploaded_file)
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError(exc.detail) from exc
+        return value
 
 
 class NotaExecucaoCreateSerializer(serializers.Serializer):

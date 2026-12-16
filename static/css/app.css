@@ -1280,7 +1280,8 @@ html[data-theme="light"] .creation-field input[type="date"] {
     display: grid;
     min-height: 10.25rem;
     align-content: center;
-    gap: 0.65rem;
+    gap: 1.75rem;
+    overflow-x: auto;
     border: 1px dashed var(--line);
     border-radius: 0.45rem;
     background: var(--panel-raised);
@@ -1288,8 +1289,15 @@ html[data-theme="light"] .creation-field input[type="date"] {
 
 .odontogram-row {
     display: flex;
+    width: max-content;
+    align-items: center;
+    margin: 0 auto;
     justify-content: center;
     gap: clamp(0.2rem, 0.55vw, 0.55rem);
+}
+
+.odontogram-row .tooth {
+    transform: translateY(var(--arch-offset, 0));
 }
 
 .tooth {
@@ -1439,11 +1447,34 @@ html[data-theme="light"] .creation-field input[type="date"] {
 }
 
 .metric-card {
+    display: block;
     min-height: 7.55rem;
     padding: 0.8rem 1rem 0.7rem;
     border: 1px solid var(--line);
     border-radius: 0.42rem;
     background: var(--panel);
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 150ms ease, transform 150ms ease;
+}
+
+a.metric-card:hover,
+a.metric-card:focus-visible {
+    border-color: var(--gold);
+    color: inherit;
+    text-decoration: none;
+    transform: translateY(-2px);
+}
+
+a.metric-card:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
+a.metric-card[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.65;
+    transform: none;
 }
 
 .metric-highlight {
@@ -1800,6 +1831,97 @@ html[data-theme="light"] .creation-field input[type="date"] {
 .work-detail-page {
     display: grid;
     gap: 1rem;
+}
+
+.client-work-detail-main {
+    width: min(100%, 88rem);
+    margin: 0 auto;
+    padding: 2rem clamp(1rem, 3vw, 2.4rem) 4rem;
+}
+
+.client-work-detail-main .work-detail-hero {
+    align-items: center;
+}
+
+.client-work-detail-main .work-detail-tabs {
+    gap: clamp(1rem, 3vw, 2rem);
+}
+
+.client-work-detail-main .work-detail-tab-panel {
+    min-width: 0;
+}
+
+.client-work-detail-main .work-data-field-wide {
+    grid-column: 1 / -1;
+}
+
+.client-shared-content {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    padding: 0.3rem 1.25rem 1.25rem;
+}
+
+.client-shared-content h3 {
+    margin: 0 0 0.65rem;
+    color: var(--text);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.client-shared-list {
+    display: grid;
+    gap: 0.55rem;
+}
+
+.client-shared-note,
+.client-shared-file {
+    min-width: 0;
+    padding: 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+    background: var(--panel-soft);
+}
+
+.client-shared-note p {
+    margin: 0 0 0.55rem;
+    color: var(--text);
+    font-size: 0.76rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.client-shared-note small,
+.client-shared-file small {
+    color: var(--muted);
+    font-size: 0.64rem;
+}
+
+.client-shared-file {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.client-shared-file-description {
+    display: grid;
+    min-width: 0;
+    gap: 0.25rem;
+}
+
+.client-shared-file-description strong {
+    color: var(--text);
+    font-size: 0.76rem;
+    overflow-wrap: anywhere;
+}
+
+.client-shared-empty {
+    margin: 0;
+    padding: 0.8rem 0;
+    color: var(--muted);
+    font-size: 0.72rem;
 }
 
 .work-detail-back {
@@ -4445,6 +4567,35 @@ body.role-portal-page .theme-toggle:hover {
 }
 
 @media (max-width: 760px) {
+    .client-work-detail-main {
+        padding: 1.2rem 0.85rem 3rem;
+    }
+
+    .client-work-detail-main .work-detail-hero {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .client-work-detail-main .work-detail-hero-meta {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .client-shared-content {
+        grid-template-columns: 1fr;
+        padding-right: 1rem;
+        padding-left: 1rem;
+    }
+
+    .client-shared-file {
+        grid-template-columns: 1.6rem minmax(0, 1fr);
+    }
+
+    .client-shared-file .work-content-download {
+        grid-column: 2;
+        justify-self: start;
+    }
+
     .stage-workspace-heading,
     .stage-editor-heading {
         align-items: flex-start;
@@ -5384,6 +5535,20 @@ html[data-theme="light"] body.role-portal-page {
     border: 1px solid rgb(80 132 81 / 30%);
     border-radius: 0.45rem;
     background: rgb(44 86 48 / 12%);
+    color: inherit;
+    text-decoration: none;
+}
+
+a.portal-stat-banner:hover,
+a.portal-stat-banner:focus-visible {
+    border-color: #32d27c;
+    color: inherit;
+    text-decoration: none;
+}
+
+a.portal-stat-banner:focus-visible {
+    outline: 2px solid #32d27c;
+    outline-offset: 2px;
 }
 
 .portal-live-dot {
@@ -5871,6 +6036,45 @@ html[data-theme="light"] body.role-portal-page {
     background: var(--portal-panel);
 }
 
+.client-stat-card[role="button"] {
+    cursor: pointer;
+    transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.client-stat-card[role="button"]:hover,
+.client-stat-card[role="button"]:focus-visible {
+    border-color: var(--portal-cyan);
+    transform: translateY(-1px);
+}
+
+.client-stat-card[role="button"]:focus-visible {
+    outline: 2px solid var(--portal-cyan);
+    outline-offset: 2px;
+}
+
+.client-orders-filter-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0 1rem 0.8rem;
+    color: var(--portal-muted);
+    font-size: 0.75rem;
+}
+
+.client-orders-clear-filter {
+    border: 0;
+    background: transparent;
+    color: var(--portal-cyan);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+}
+
+.client-orders-clear-filter[hidden] {
+    display: none;
+}
+
 .client-stat-icon {
     display: grid;
     width: 2.15rem;
@@ -5947,6 +6151,20 @@ html[data-theme="light"] body.role-portal-page {
     border-bottom: 0;
 }
 
+.client-order-table tbody tr[data-work-id] {
+    cursor: pointer;
+}
+
+.client-order-table tbody tr[data-work-id]:hover td,
+.client-order-table tbody tr[data-work-id]:focus-visible td {
+    background: var(--portal-panel-raised);
+}
+
+.client-order-table tbody tr[data-work-id]:focus-visible {
+    outline: 2px solid var(--portal-gold);
+    outline-offset: -2px;
+}
+
 .client-order-table td small,
 .client-order-patient {
     display: block;
@@ -5955,6 +6173,17 @@ html[data-theme="light"] body.role-portal-page {
 .client-order-patient {
     color: var(--portal-text);
     font-size: 0.58rem;
+}
+
+.client-order-row-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.client-order-row-link:hover .client-order-patient {
+    color: var(--portal-gold);
+    text-decoration: underline;
+    text-underline-offset: 0.15rem;
 }
 
 .client-order-table td small {
@@ -6065,31 +6294,6 @@ html[data-theme="light"] .portal-input[type="date"] {
 .portal-form-actions {
     display: flex;
     justify-content: flex-end;
-}
-
-.client-order-detail {
-    display: grid;
-    gap: 0.8rem;
-    margin-top: 0.8rem;
-    padding: 0.85rem;
-}
-
-.client-order-detail[hidden] {
-    display: none;
-}
-
-.client-order-detail .portal-card-heading {
-    padding: 0 0 0.7rem;
-}
-
-.client-order-detail .portal-card-heading h2 {
-    margin: 0.2rem 0;
-}
-
-.client-order-detail-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.4rem;
 }
 
 .client-messages-layout {

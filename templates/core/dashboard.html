@@ -18,7 +18,8 @@
     </section>
 
     <section class="metric-grid" aria-label="Resumo do laboratório">
-        <article class="metric-card metric-highlight">
+        <a class="metric-card metric-highlight" id="metric-pending-card"
+           href="{% url 'core:reception_work_list' %}" aria-label="Abrir pedidos pendentes na receção">
             <div class="metric-card-top">
                 <span class="metric-label">Pedidos Pendentes</span>
             </div>
@@ -26,8 +27,10 @@
                 <p class="metric-value" id="metric-pending">—</p>
                 <p class="metric-caption" id="metric-pending-caption">Atualizado em tempo real</p>
             </div>
-        </article>
-        <article class="metric-card metric-processing">
+        </a>
+        <a class="metric-card metric-processing"
+           href="{% url 'core:work_list' %}?filtro=production"
+           aria-label="Ver trabalhos em processamento">
             <div class="metric-card-top">
                 <span class="metric-label">Em Processamento</span>
             </div>
@@ -35,8 +38,10 @@
                 <p class="metric-value" id="metric-production">—</p>
                 <p class="metric-caption" id="metric-production-caption">Atualizado em tempo real</p>
             </div>
-        </article>
-        <article class="metric-card metric-waiting">
+        </a>
+        <a class="metric-card metric-waiting"
+           href="{% url 'core:work_list' %}?filtro=waiting"
+           aria-label="Ver trabalhos em espera">
             <div class="metric-card-top">
                 <span class="metric-label">Em Espera</span>
             </div>
@@ -44,8 +49,10 @@
                 <p class="metric-value" id="metric-standby">—</p>
                 <p class="metric-caption" id="metric-waiting-caption">Atualizado em tempo real</p>
             </div>
-        </article>
-        <article class="metric-card metric-completed">
+        </a>
+        <a class="metric-card metric-completed"
+           href="{% url 'core:work_list' %}?filtro=completed"
+           aria-label="Ver trabalhos concluídos">
             <div class="metric-card-top">
                 <span class="metric-label">Concluídos</span>
             </div>
@@ -53,7 +60,7 @@
                 <p class="metric-value" id="metric-completed">—</p>
                 <p class="metric-caption" id="metric-completed-caption">Atualizado em tempo real</p>
             </div>
-        </article>
+        </a>
     </section>
 
     <p class="dashboard-status" id="dashboard-status" role="status" aria-live="polite">A carregar dados do laboratório…</p>

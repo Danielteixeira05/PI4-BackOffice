@@ -133,6 +133,49 @@ void main() {
     },
   );
 
+  test(
+    'creates a work and uploads attachments in a multipart request',
+    () async {
+      final client = MockClient((request) async {
+        expect(request.headers['Authorization'], 'Bearer admin-token');
+        expect(
+          request.headers['content-type'],
+          startsWith('multipart/form-data; boundary='),
+        );
+        final body = utf8.decode((request as http.Request).bodyBytes);
+        expect(body, contains('name="client_id"'));
+        expect(body, contains('name="materials[0]"'));
+        expect(body, contains('name="ficheiros"; filename="scan.png"'));
+        return http.Response(
+          jsonEncode({'id': 43}),
+          201,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      addTearDown(client.close);
+      final api = AdminApi(
+        client: client,
+        baseUri: Uri.parse('https://api.example.test/api/v1/'),
+      );
+
+      final result = await api.criarTrabalho(
+        clienteId: 3,
+        pacienteNome: 'Ana Silva',
+        idade: null,
+        sexo: 'outro',
+        tipoTrabalho: 'Coroa',
+        natureza: 'Digital',
+        materiais: const ['Resina'],
+        dentes: const [],
+        ficheiros: const [
+          AnexoTrabalhoAdmin(nome: 'scan.png', bytes: [1, 2, 3]),
+        ],
+      );
+
+      expect(result['id'], 43);
+    },
+  );
+
   test('shows field-level validation errors returned by the API', () async {
     final client = MockClient((request) async {
       return http.Response(

@@ -3,9 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../route_names.dart';
 import '../services/admin_api.dart';
 import '../services/auth_api.dart';
+import '../services/trabalho_estado_filtro.dart';
 
 class TrabalhosAdminPage extends StatefulWidget {
-  const TrabalhosAdminPage({super.key});
+  const TrabalhosAdminPage({super.key, this.filtroInicial});
+
+  final String? filtroInicial;
 
   @override
   State<TrabalhosAdminPage> createState() => _TrabalhosAdminPageState();
@@ -17,6 +20,7 @@ class _TrabalhosAdminPageState extends State<TrabalhosAdminPage> {
   List<AdminTrabalho> _trabalhos = const [];
   bool _aCarregar = true;
   String? _erro;
+  late String? _filtro = widget.filtroInicial;
 
   @override
   void initState() {
@@ -349,7 +353,13 @@ class _TrabalhosAdminPageState extends State<TrabalhosAdminPage> {
 
   /// Lista de Trabalhos do Laboratório
   Widget _buildTrabalhosListSection(BuildContext context) {
-    final ordered = [..._trabalhos]
+    final filtrados = _trabalhos
+        .where(
+          (trabalho) =>
+              TrabalhoEstadoFiltro.corresponde(_filtro, trabalho.estado),
+        )
+        .toList();
+    final ordered = [...filtrados]
       ..sort((a, b) {
         if (a.dataLimite == null) return 1;
         if (b.dataLimite == null) return -1;
@@ -358,19 +368,31 @@ class _TrabalhosAdminPageState extends State<TrabalhosAdminPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Trabalhos do laboratório',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
-          ),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Trabalhos do laboratório',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            if (_filtro != null)
+              TextButton(
+                onPressed: () => setState(() => _filtro = null),
+                child: const Text('Ver todos'),
+              ),
+          ],
         ),
         const SizedBox(height: 4),
         Text(
           _aCarregar
               ? 'A carregar trabalhos…'
-              : '${_trabalhos.length} trabalhos',
+              : '${filtrados.length} de ${_trabalhos.length} trabalhos'
+                    '${TrabalhoEstadoFiltro.label(_filtro) == null ? '' : ' · ${TrabalhoEstadoFiltro.label(_filtro)}'}',
           style: const TextStyle(color: textGrey, fontSize: 11),
         ),
         const SizedBox(height: 14),
@@ -397,9 +419,11 @@ class _TrabalhosAdminPageState extends State<TrabalhosAdminPage> {
             ),
           )
         else if (ordered.isEmpty)
-          const Text(
-            'Não existem trabalhos registados.',
-            style: TextStyle(color: textGrey, fontSize: 12),
+          Text(
+            _filtro == null
+                ? 'Não existem trabalhos registados.'
+                : 'Não existem trabalhos neste filtro.',
+            style: const TextStyle(color: textGrey, fontSize: 12),
           )
         else
           ...ordered.map(

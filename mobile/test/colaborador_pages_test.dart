@@ -105,6 +105,10 @@ void main() {
 
     expect(find.text('Todos os trabalhos'), findsOneWidget);
     expect(find.text('Ana Silva'), findsOneWidget);
+    await tester.tap(find.text('Em execução'));
+    await tester.pumpAndSettle();
+    expect(find.text('Todos os trabalhos'), findsNothing);
+    expect(find.text('Em execução'), findsNWidgets(2));
     await tester.tap(find.text('Ana Silva'));
     await tester.pumpAndSettle();
 

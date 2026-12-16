@@ -13,7 +13,26 @@ const workTypeOptions = document.querySelector("#work-type-tabs");
 const workTypeCustom = document.querySelector("#work-type-custom");
 const materialCustom = document.querySelector("#material-custom");
 const selectedMaterials = document.querySelector("#selected-materials");
+const filesInput = document.querySelector("#work-files");
+const selectedFilesList = document.querySelector("#selected-work-files");
 const materials = new Set();
+const selectedFiles = [];
+const maximumFiles = 5;
+const maximumFileSize = 25 * 1024 * 1024;
+const maximumTotalFileSize = 50 * 1024 * 1024;
+
+function getLocalDateValue(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+}
+
+function setMinimumWorkDates(minimumDate) {
+    form.querySelectorAll('input[type="date"]').forEach((input) => {
+        input.min = minimumDate;
+    });
+}
 
 document.querySelector("#logout-button").addEventListener("click", () => {
     clearSession();
@@ -26,21 +45,28 @@ document.querySelector("#cancel-create").addEventListener("click", () => {
 
 const defaultDeadline = new Date();
 defaultDeadline.setDate(defaultDeadline.getDate() + 7);
-document.querySelector("#deadline").value = defaultDeadline.toISOString().slice(0, 10);
+setMinimumWorkDates(getLocalDateValue(new Date()));
+document.querySelector("#deadline").value = getLocalDateValue(defaultDeadline);
 
 function buildOdontogram() {
     const upper = [18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28];
     const lower = [48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38];
     const selected = new Set();
 
-    for (const rowNumbers of [upper, lower]) {
+    for (const [arch, rowNumbers] of [["upper", upper], ["lower", lower]]) {
         const row = document.createElement("div");
         row.className = "odontogram-row";
-        for (const number of rowNumbers) {
+        row.dataset.arch = arch;
+        rowNumbers.forEach((number, index) => {
             const button = document.createElement("button");
             button.type = "button";
             button.className = "tooth";
             button.dataset.tooth = String(number);
+            const curveOffset = Math.round((7.5 - Math.abs(index - 7.5)) * 1.5);
+            button.style.setProperty(
+                "--arch-offset",
+                `${arch === "upper" ? curveOffset : -curveOffset}px`,
+            );
             button.setAttribute("aria-label", `Dente ${number}`);
             button.title = `Dente ${number}`;
             button.innerHTML = `<span class="tooth-number">${number}</span><span class="tooth-shape" aria-hidden="true"></span>`;
@@ -55,7 +81,7 @@ function buildOdontogram() {
                 toothInput.value = [...selected].sort((a, b) => a - b).join(",");
             });
             row.append(button);
-        }
+        });
         odontogram.append(row);
     }
 
@@ -114,6 +140,68 @@ function renderMaterials() {
     }
 }
 
+function renderSelectedFiles() {
+    selectedFilesList.replaceChildren();
+    selectedFiles.forEach(({ file }, index) => {
+        const chip = document.createElement("span");
+        chip.className = "selected-item";
+        const name = document.createElement("span");
+        name.textContent = `${file.name} · ${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.setAttribute("aria-label", `Remover ${file.name}`);
+        remove.textContent = "×";
+        remove.addEventListener("click", () => {
+            selectedFiles.splice(index, 1);
+            renderSelectedFiles();
+        });
+        chip.append(name, remove);
+        selectedFilesList.append(chip);
+    });
+}
+
+function addSelectedFiles(event) {
+    const input = event.currentTarget;
+    const files = [...input.files];
+    let validationMessage = "";
+    let acceptedCount = 0;
+    input.value = "";
+
+    for (const file of files) {
+        if (selectedFiles.length >= maximumFiles) {
+            validationMessage = `Podes anexar no máximo ${maximumFiles} ficheiros.`;
+            break;
+        }
+        if (!file.size) {
+            validationMessage ||= `O ficheiro "${file.name}" está vazio.`;
+            continue;
+        }
+        if (file.size > maximumFileSize) {
+            validationMessage ||= `"${file.name}" excede o limite de 25 MB.`;
+            continue;
+        }
+        const totalSize = selectedFiles.reduce(
+            (total, selected) => total + selected.file.size,
+            0,
+        );
+        if (totalSize + file.size > maximumTotalFileSize) {
+            validationMessage = "O tamanho total dos ficheiros não pode exceder 50 MB.";
+            break;
+        }
+        selectedFiles.push({ file });
+        acceptedCount += 1;
+    }
+
+    renderSelectedFiles();
+    if (validationMessage) {
+        statusMessage.textContent = validationMessage;
+        statusMessage.classList.add("dashboard-status-error");
+    } else if (acceptedCount > 0) {
+        statusMessage.textContent = `${selectedFiles.length} ${selectedFiles.length === 1 ? "ficheiro selecionado" : "ficheiros selecionados"}.`;
+        statusMessage.classList.remove("dashboard-status-error");
+    }
+}
+
 function addMaterial() {
     const name = materialCustom.value.trim();
     if (!name) return;
@@ -155,6 +243,7 @@ document.querySelector("#nature-toggle").addEventListener("click", (event) => {
 });
 
 document.querySelector("#add-material").addEventListener("click", addMaterial);
+filesInput.addEventListener("change", addSelectedFiles);
 materialCustom.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
         event.preventDefault();
@@ -203,6 +292,17 @@ async function loadOptions() {
 
 form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    const minimumDate = getLocalDateValue(new Date());
+    setMinimumWorkDates(minimumDate);
+    const pastDateInput = [...form.querySelectorAll('input[type="date"]')]
+        .find((input) => input.value && input.value < minimumDate);
+    if (pastDateInput) {
+        statusMessage.textContent = "Não é possível selecionar uma data no passado.";
+        statusMessage.classList.add("dashboard-status-error");
+        pastDateInput.focus();
+        return;
+    }
+
     submitButton.disabled = true;
     statusMessage.classList.remove("dashboard-status-error");
     statusMessage.textContent = "A criar trabalho…";
@@ -215,31 +315,52 @@ form.addEventListener("submit", async (event) => {
     const notes = document.querySelector("#notes").value.trim();
 
     try {
+        const payload = {
+            client_id: clientSelect.value ? Number(clientSelect.value) : null,
+            doctor_id: doctorSelect.value ? Number(doctorSelect.value) : null,
+            patient_name: document.querySelector("#patient-name").value.trim() || "Paciente por identificar",
+            patient_age: document.querySelector("#patient-age").value
+                ? Number(document.querySelector("#patient-age").value)
+                : null,
+            work_type: workTypeInput.value.trim() || "Não especificado",
+            nature: document.querySelector("#nature").value || "Não especificada",
+            materials: [...materials],
+            shade,
+            notes,
+            deadline: document.querySelector("#deadline").value || null,
+            consultation_date: document.querySelector("#consultation-date").value || null,
+            priority: document.querySelector("#priority").value,
+            patient_sex: document.querySelector("#patient-sex").value || null,
+            tooth_numbers: toothNumbers,
+        };
+        let body = payload;
+        if (selectedFiles.length) {
+            body = new FormData();
+            for (const [key, value] of Object.entries(payload)) {
+                if (value === null || value === undefined) continue;
+                if (Array.isArray(value)) {
+                    value.forEach((item, index) => {
+                        body.append(`${key}[${index}]`, String(item));
+                    });
+                } else {
+                    body.append(key, String(value));
+                }
+            }
+            selectedFiles.forEach(({ file }) => {
+                body.append("ficheiros", file, file.name);
+            });
+        }
         const result = await apiRequest("/api/v1/trabalhos/criar/", {
             method: "POST",
-            body: {
-                client_id: clientSelect.value ? Number(clientSelect.value) : null,
-                doctor_id: doctorSelect.value ? Number(doctorSelect.value) : null,
-                patient_name: document.querySelector("#patient-name").value.trim() || "Paciente por identificar",
-                patient_age: document.querySelector("#patient-age").value
-                    ? Number(document.querySelector("#patient-age").value)
-                    : null,
-                work_type: workTypeInput.value.trim() || "Não especificado",
-                nature: document.querySelector("#nature").value || "Não especificada",
-                materials: [...materials],
-                shade,
-                notes,
-                deadline: document.querySelector("#deadline").value || null,
-                consultation_date: document.querySelector("#consultation-date").value || null,
-                priority: document.querySelector("#priority").value,
-                patient_sex: document.querySelector("#patient-sex").value || null,
-                tooth_numbers: toothNumbers,
-            },
+            body,
         });
 
+        const attachmentSummary = selectedFiles.length
+            ? ` e ${selectedFiles.length} ${selectedFiles.length === 1 ? "anexo" : "anexos"}`
+            : "";
         statusMessage.textContent = result.warnings?.length
             ? `Trabalho #${result.id} criado. ${result.warnings.join(" ")}`
-            : `Trabalho #${result.id} criado com sucesso.`;
+            : `Trabalho #${result.id} criado com sucesso${attachmentSummary}.`;
         window.setTimeout(() => window.location.assign("/trabalhos/"), result.warnings?.length ? 2500 : 700);
     } catch (error) {
         statusMessage.textContent = error.message || "Não foi possível criar o trabalho.";

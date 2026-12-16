@@ -48,7 +48,12 @@ class AppRoutes {
         const NotasColaboradorPage(),
     AppRouteNames.collaboratorProfilePath: (context) =>
         const PerfilColaboradorPage(),
-    AppRouteNames.adminTrabalhosPath: (context) => const TrabalhosAdminPage(),
+    AppRouteNames.adminTrabalhosPath: (context) {
+      final argument = ModalRoute.of(context)?.settings.arguments;
+      return TrabalhosAdminPage(
+        filtroInicial: argument is String ? argument : null,
+      );
+    },
     AppRouteNames.adminTrabalhoDetalhePath: (context) {
       final argument = ModalRoute.of(context)?.settings.arguments;
       if (argument is AdminTrabalho) {
@@ -62,7 +67,12 @@ class AppRoutes {
     AppRouteNames.adminNotificacoesPath: (context) =>
         const NotificacoesAdminPage(),
     clientPath: (context) => const PortalClinicaPage(),
-    AppRouteNames.clientPedidosPath: (context) => const OsMeusPedidosPage(),
+    AppRouteNames.clientPedidosPath: (context) {
+      final argument = ModalRoute.of(context)?.settings.arguments;
+      return OsMeusPedidosPage(
+        filtroInicial: argument is String ? argument : null,
+      );
+    },
     AppRouteNames.clientPedidoDetalhePath: (context) {
       final argument = ModalRoute.of(context)?.settings.arguments;
       return DetalhePedidoPage(trabalhoId: argument is int ? argument : 0);

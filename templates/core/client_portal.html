@@ -102,9 +102,15 @@
                     <button class="portal-primary-button" type="button" data-client-view-button="new-order">＋ <span>Criar novo pedido</span></button>
                 </div>
                 <div class="client-stat-grid">
-                    <article class="client-stat-card"><span class="client-stat-icon" aria-hidden="true">▤</span><div><small>PEDIDOS ATIVOS</small><strong id="client-active-total">0</strong></div></article>
-                    <article class="client-stat-card"><span class="client-stat-icon" aria-hidden="true">◷</span><div><small>EM PROCESSAMENTO</small><strong id="client-processing-total">0</strong></div></article>
-                    <article class="client-stat-card"><span class="client-stat-icon" aria-hidden="true">▱</span><div><small>NOVAS MENSAGENS</small><strong id="client-message-total">00</strong></div></article>
+                    <article class="client-stat-card" data-client-dashboard-filter="active" role="button" tabindex="0" aria-label="Ver pedidos ativos">
+                        <span class="client-stat-icon" aria-hidden="true">▤</span><div><small>PEDIDOS ATIVOS</small><strong id="client-active-total">0</strong></div>
+                    </article>
+                    <article class="client-stat-card" data-client-dashboard-filter="processing" role="button" tabindex="0" aria-label="Ver pedidos em processamento">
+                        <span class="client-stat-icon" aria-hidden="true">◷</span><div><small>EM PROCESSAMENTO</small><strong id="client-processing-total">0</strong></div>
+                    </article>
+                    <article class="client-stat-card" data-client-dashboard-filter="messages" role="button" tabindex="0" aria-label="Abrir novas mensagens">
+                        <span class="client-stat-icon" aria-hidden="true">▱</span><div><small>NOVAS MENSAGENS</small><strong id="client-message-total">00</strong></div>
+                    </article>
                 </div>
                 <section class="portal-panel client-orders-panel">
                     <div class="portal-card-heading"><div><h2>Os meus pedidos</h2><p>Apenas trabalhos associados à tua entidade.</p></div><span class="portal-clinic-tag" id="client-clinic-tag">CLÍNICA</span></div>
@@ -221,11 +227,18 @@
                         </div>
                         <label class="upload-zone" for="client-order-files">
                             <span class="upload-icon" aria-hidden="true">↑</span>
-                            <strong>Carregamento de ficheiros indisponível</strong>
-                            <small>STL, PDF, JPG ou PNG</small>
+                            <strong>Selecionar fotografias ou ficheiros</strong>
+                            <small>JPG, PNG, GIF, WebP, PDF, STL, OBJ, PLY ou 3MF</small>
                         </label>
-                        <p class="creation-field-note">Os anexos ainda não são enviados nem guardados.</p>
-                        <input id="client-order-files" type="file" accept=".stl,.pdf,.jpg,.jpeg,.png" multiple disabled hidden>
+                        <input id="client-order-files" type="file"
+                               accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.stl,.obj,.ply,.3mf"
+                               multiple hidden>
+                        <div class="selected-items" id="client-order-selected-files"
+                             aria-live="polite"></div>
+                        <p class="creation-field-note">
+                            Até 5 ficheiros, com máximo de 25 MB por ficheiro e 50 MB no total.
+                            Os anexos serão enviados com o pedido.
+                        </p>
                         <div class="creation-grid">
                             <div class="creation-field">
                                 <label for="client-order-notes">Notas técnicas e observações</label>
@@ -250,6 +263,10 @@
             <section class="client-view" data-client-view="orders" hidden>
                 <div class="client-page-intro"><p class="portal-kicker">ACOMPANHAMENTO</p><h2>Os meus pedidos</h2><p>Estado atualizado dos trabalhos associados à tua clínica.</p></div>
                 <section class="portal-panel">
+                    <div class="client-orders-filter-status">
+                        <span id="client-orders-filter-label" role="status" aria-live="polite">Todos os pedidos</span>
+                        <button class="client-orders-clear-filter" id="client-orders-clear-filter" type="button" hidden>Ver todos</button>
+                    </div>
                     <div class="client-order-table-wrap">
                         <table class="client-order-table">
                             <thead><tr><th>Paciente / Trabalho</th><th>Estado</th><th>Próxima consulta</th><th></th></tr></thead>
@@ -257,7 +274,6 @@
                         </table>
                     </div>
                 </section>
-                <article class="portal-panel client-order-detail" id="client-order-detail" hidden></article>
             </section>
 
             <section class="client-view" data-client-view="messages" hidden>
@@ -291,5 +307,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{% static 'js/client-portal.js' %}?v=20261215-1104"></script>
+<script type="module" src="{% static 'js/client-portal.js' %}?v=20261216-0003"></script>
 {% endblock %}

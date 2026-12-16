@@ -5,6 +5,7 @@ import '../colaborador/navegacao_inferior_colaborador.dart';
 import '../route_names.dart';
 import '../services/auth_api.dart';
 import '../services/colaborador_api.dart';
+import '../services/trabalho_estado_filtro.dart';
 import '../theme/app_colors.dart';
 
 class HomeColaboradorPage extends StatefulWidget {
@@ -23,6 +24,8 @@ class _HomeColaboradorPageState extends State<HomeColaboradorPage> {
   bool _aCarregar = true;
   String? _erro;
   List<ColaboradorTrabalho> _trabalhos = const [];
+  String? _filtroTrabalhos;
+  final GlobalKey _listaTrabalhosKey = GlobalKey();
 
   @override
   void initState() {
@@ -54,6 +57,20 @@ class _HomeColaboradorPageState extends State<HomeColaboradorPage> {
     );
   }
 
+  void _filtrarTrabalhos(String filtro) {
+    setState(() => _filtroTrabalhos = filtro);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _listaTrabalhosKey.currentContext;
+      if (target != null) {
+        Scrollable.ensureVisible(
+          target,
+          duration: const Duration(milliseconds: 250),
+          alignment: 0.05,
+        );
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -78,6 +95,15 @@ class _HomeColaboradorPageState extends State<HomeColaboradorPage> {
         child: CircularProgressIndicator(color: AppColors.portalGold),
       );
     }
+
+    final trabalhosVisiveis = _trabalhos
+        .where(
+          (trabalho) => TrabalhoEstadoFiltro.corresponde(
+            _filtroTrabalhos,
+            trabalho.estado,
+          ),
+        )
+        .toList();
 
     return RefreshIndicator(
       color: AppColors.portalGold,
@@ -122,19 +148,26 @@ class _HomeColaboradorPageState extends State<HomeColaboradorPage> {
             _buildResumo(),
             const SizedBox(height: 22),
             Row(
+              key: _listaTrabalhosKey,
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Todos os trabalhos',
-                    style: TextStyle(
+                    TrabalhoEstadoFiltro.label(_filtroTrabalhos) ??
+                        'Todos os trabalhos',
+                    style: const TextStyle(
                       color: AppColors.portalTextPrimary,
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
+                if (_filtroTrabalhos != null)
+                  TextButton(
+                    onPressed: () => setState(() => _filtroTrabalhos = null),
+                    child: const Text('Ver todos'),
+                  ),
                 Text(
-                  '${_trabalhos.length} ${_trabalhos.length == 1 ? 'trabalho' : 'trabalhos'}',
+                  '${trabalhosVisiveis.length} ${trabalhosVisiveis.length == 1 ? 'trabalho' : 'trabalhos'}',
                   style: const TextStyle(
                     color: AppColors.portalTextMuted,
                     fontSize: 12,
@@ -143,13 +176,21 @@ class _HomeColaboradorPageState extends State<HomeColaboradorPage> {
               ],
             ),
             const SizedBox(height: 12),
-            for (final trabalho in _trabalhos) ...[
-              _TrabalhoCard(
-                trabalho: trabalho,
-                onTap: () => _abrirTrabalho(trabalho),
-              ),
-              const SizedBox(height: 12),
-            ],
+            if (trabalhosVisiveis.isEmpty)
+              const _MensagemEstado(
+                icone: Icons.filter_list_off,
+                titulo: 'Sem trabalhos neste estado',
+                descricao:
+                    'Selecione outro resumo ou consulte todos os trabalhos.',
+              )
+            else
+              for (final trabalho in trabalhosVisiveis) ...[
+                _TrabalhoCard(
+                  trabalho: trabalho,
+                  onTap: () => _abrirTrabalho(trabalho),
+                ),
+                const SizedBox(height: 12),
+              ],
           ],
         ],
       ),
@@ -177,6 +218,8 @@ class _HomeColaboradorPageState extends State<HomeColaboradorPage> {
             valor: emProcessamento,
             rotulo: 'Em execução',
             cor: AppColors.portalCyan,
+            selecionado: _filtroTrabalhos == 'processing',
+            onTap: () => _filtrarTrabalhos('processing'),
           ),
         ),
         const SizedBox(width: 8),
@@ -185,6 +228,8 @@ class _HomeColaboradorPageState extends State<HomeColaboradorPage> {
             valor: porIniciar,
             rotulo: 'Por iniciar',
             cor: AppColors.portalGold,
+            selecionado: _filtroTrabalhos == 'to-start',
+            onTap: () => _filtrarTrabalhos('to-start'),
           ),
         ),
         const SizedBox(width: 8),
@@ -193,6 +238,8 @@ class _HomeColaboradorPageState extends State<HomeColaboradorPage> {
             valor: emEspera,
             rotulo: 'Em espera',
             cor: const Color(0xFFD9822B),
+            selecionado: _filtroTrabalhos == 'waiting',
+            onTap: () => _filtrarTrabalhos('waiting'),
           ),
         ),
       ],
@@ -231,43 +278,57 @@ class _ResumoEstado extends StatelessWidget {
     required this.valor,
     required this.rotulo,
     required this.cor,
+    required this.selecionado,
+    required this.onTap,
   });
 
   final int valor;
   final String rotulo;
   final Color cor;
+  final bool selecionado;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.portalSurfaceDark,
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.portalBorderLight),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$valor',
-            style: TextStyle(
-              color: cor,
-              fontSize: 23,
-              fontWeight: FontWeight.bold,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          decoration: BoxDecoration(
+            color: AppColors.portalSurfaceDark,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selecionado ? cor : AppColors.portalBorderLight,
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            rotulo,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.portalTextMuted,
-              fontSize: 10,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '$valor',
+                style: TextStyle(
+                  color: cor,
+                  fontSize: 23,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                rotulo,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.portalTextMuted,
+                  fontSize: 10,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

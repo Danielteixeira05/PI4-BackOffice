@@ -1048,9 +1048,19 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
           ] else ...[
             _buildLegendaLados(),
             const SizedBox(height: 6),
-            _buildArcadaLarga('Superior', _superiorDireito, _superiorEsquerdo),
-            const Divider(color: AppColors.portalBorderLight, height: 20),
-            _buildArcadaLarga('Inferior', _inferiorDireito, _inferiorEsquerdo),
+            _buildArcadaLarga(
+              'Superior',
+              _superiorDireito,
+              _superiorEsquerdo,
+              superior: true,
+            ),
+            const Divider(color: AppColors.portalBorderLight, height: 32),
+            _buildArcadaLarga(
+              'Inferior',
+              _inferiorDireito,
+              _inferiorEsquerdo,
+              superior: false,
+            ),
           ],
           const SizedBox(height: 14),
           Row(
@@ -1100,7 +1110,13 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
 
   /// Ecrã largo (≥ 600 px): cada arcada numa só linha de 16 dentes,
   /// com o separador da linha média ao centro.
-  Widget _buildArcadaLarga(String nome, List<int> direito, List<int> esquerdo) {
+  Widget _buildArcadaLarga(
+    String nome,
+    List<int> direito,
+    List<int> esquerdo, {
+    required bool superior,
+  }) {
+    final total = direito.length + esquerdo.length;
     return Column(
       children: [
         Text(
@@ -1111,15 +1127,37 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
           ),
         ),
         const SizedBox(height: 4),
-        Row(
-          children: [
-            for (final dente in direito) _denteLargo(dente),
-            _separadorLinhaMedia(),
-            for (final dente in esquerdo) _denteLargo(dente),
-          ],
+        SizedBox(
+          height: 64,
+          child: Row(
+            children: [
+              for (var index = 0; index < direito.length; index++)
+                _denteLargo(
+                  direito[index],
+                  _arcadaToothOffset(index, total, superior: superior),
+                ),
+              _separadorLinhaMedia(),
+              for (var index = 0; index < esquerdo.length; index++)
+                _denteLargo(
+                  esquerdo[index],
+                  _arcadaToothOffset(
+                    direito.length + index,
+                    total,
+                    superior: superior,
+                  ),
+                ),
+            ],
+          ),
         ),
       ],
     );
+  }
+
+  double _arcadaToothOffset(int index, int count, {required bool superior}) {
+    final centro = (count - 1) / 2;
+    final progresso = 1 - (index - centro).abs() / centro;
+    final deslocamento = progresso * 10;
+    return superior ? deslocamento : -deslocamento;
   }
 
   /// Ecrã estreito (< 600 px): a arcada é partida em 2 linhas de 8 dentes —
@@ -1132,6 +1170,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
     required int quadranteDireito,
     required int quadranteEsquerdo,
   }) {
+    final superior = quadranteDireito == 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1149,12 +1188,14 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
           'Direita do paciente · Q$quadranteDireito',
           'linha média →',
           direito,
+          superior: superior,
         ),
         const SizedBox(height: 10),
         _linhaQuadrante(
           'Esquerda do paciente · Q$quadranteEsquerdo',
           '← linha média',
           esquerdo,
+          superior: superior,
           linhaMediaAEsquerda: true,
         ),
       ],
@@ -1169,6 +1210,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
     String titulo,
     String indicacaoLinhaMedia,
     List<int> dentes, {
+    required bool superior,
     bool linhaMediaAEsquerda = false,
   }) {
     const espaco = 4.0;
@@ -1191,10 +1233,9 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
           builder: (context, constraints) {
             final larguraLivre =
                 constraints.maxWidth - espaco * (dentes.length - 1);
-            final tamanho = (larguraLivre / dentes.length).clamp(
-              _tamanhoMinimoDente,
-              56.0,
-            );
+            final tamanho = (larguraLivre / dentes.length)
+                .clamp(_tamanhoMinimoDente, 56.0)
+                .toDouble();
             return SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -1203,8 +1244,25 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
                     if (i > 0) const SizedBox(width: espaco),
                     SizedBox(
                       width: tamanho,
-                      height: tamanho < 40 ? 40 : tamanho,
-                      child: _buildDente(dentes[i]),
+                      height: 60,
+                      child: Center(
+                        child: Transform.translate(
+                          offset: Offset(
+                            0,
+                            _quadrantToothOffset(
+                              i,
+                              dentes.length,
+                              linhaMediaAEsquerda: linhaMediaAEsquerda,
+                              superior: superior,
+                            ),
+                          ),
+                          child: SizedBox(
+                            width: tamanho,
+                            height: 40,
+                            child: _buildDente(dentes[i]),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ],
@@ -1228,6 +1286,18 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
     );
   }
 
+  double _quadrantToothOffset(
+    int index,
+    int count, {
+    required bool linhaMediaAEsquerda,
+    required bool superior,
+  }) {
+    final indexLinhaMedia = linhaMediaAEsquerda ? 0 : count - 1;
+    final distanciaNormalizada = (index - indexLinhaMedia).abs() / (count - 1);
+    final deslocamento = (1 - distanciaNormalizada) * 10;
+    return superior ? deslocamento : -deslocamento;
+  }
+
   Widget _separadorLinhaMedia() {
     return Container(
       width: 2,
@@ -1238,11 +1308,16 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
   }
 
   /// No modo largo os dentes dividem a linha (Expanded) com 1 px de espaço.
-  Widget _denteLargo(int dente) {
+  Widget _denteLargo(int dente, double deslocamentoVertical) {
     return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 1),
-        child: _buildDente(dente),
+      child: Center(
+        child: Transform.translate(
+          offset: Offset(0, deslocamentoVertical),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 1),
+            child: _buildDente(dente),
+          ),
+        ),
       ),
     );
   }

@@ -2330,6 +2330,12 @@ class TrabalhoCreateView(generics.CreateAPIView):
     permission_classes = (HasDelegatedPermission,)
     permission_code = CRIAR_TRABALHOS
 
+    @staticmethod
+    def _store_uploaded_files(request, work, data, saved_file_keys):
+        for uploaded_file in data.get("ficheiros", []):
+            file_record = store_work_file(uploaded_file, work, request.user)
+            saved_file_keys.append(file_record.chave_armazenamento)
+
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -2347,7 +2353,7 @@ class TrabalhoCreateView(generics.CreateAPIView):
             get_object_or_404(Colaborador, pk=data["doctor_id"])
 
         if connection.vendor == "postgresql":
-            with transaction.atomic():
+            with cleanup_work_files_on_error() as saved_file_keys, transaction.atomic():
                 with connection.cursor() as cursor:
                     cursor.execute(
                         """
@@ -2376,6 +2382,14 @@ class TrabalhoCreateView(generics.CreateAPIView):
                         ],
                     )
                     work_id, order_id, work_type_id = cursor.fetchone()
+                if data.get("ficheiros"):
+                    work = Trabalho.objects.get(pk=work_id)
+                    self._store_uploaded_files(
+                        request,
+                        work,
+                        data,
+                        saved_file_keys,
+                    )
 
             return Response(
                 {
@@ -2396,7 +2410,7 @@ class TrabalhoCreateView(generics.CreateAPIView):
 
         now = timezone.now()
         work_type_name = data.get("work_type", "").strip() or "Não especificado"
-        with transaction.atomic():
+        with cleanup_work_files_on_error() as saved_file_keys, transaction.atomic():
             work_type = TipoTrabalho.objects.filter(nome__iexact=work_type_name).first()
             if work_type is None:
                 work_type = TipoTrabalho.objects.create(
@@ -2474,6 +2488,8 @@ class TrabalhoCreateView(generics.CreateAPIView):
                     trabalho=trabalho,
                     numero_dente=tooth_number,
                 )
+
+            self._store_uploaded_files(request, trabalho, data, saved_file_keys)
 
         return Response(
             {

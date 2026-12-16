@@ -97,6 +97,21 @@ void main() {
     expect(find.byTooltip('Voltar'), findsOneWidget);
     expect(find.text('Trabalhos'), findsOneWidget);
 
+    final dateField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.readOnly,
+    );
+    await tester.ensureVisible(dateField);
+    await tester.tap(dateField);
+    await tester.pumpAndSettle();
+
+    final calendar = tester.widget<CalendarDatePicker>(
+      find.byType(CalendarDatePicker),
+    );
+    final today = DateTime.now();
+    expect(calendar.firstDate, DateTime(today.year, today.month, today.day));
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
 

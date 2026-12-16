@@ -77,11 +77,12 @@
         </header>
         <div class="portal-content">
             <p class="portal-notice" id="staff-notice" role="status" aria-live="polite">A carregar trabalhos…</p>
-            <section class="portal-stat-banner">
+            <a class="portal-stat-banner" href="{% url 'core:work_list' %}"
+               aria-label="Ver todos os trabalhos operacionais">
                 <span class="portal-live-dot" aria-hidden="true"></span>
                 <div><strong id="staff-visible-count">— trabalhos visíveis</strong><small>Todos os trabalhos operacionais · ações limitadas ao responsável</small></div>
                 <div class="portal-active-user"><span class="portal-avatar" id="staff-avatar-banner">CO</span><span><small>Colaborador ativo</small><strong id="staff-banner-name"> </strong></span></div>
-            </section>
+            </a>
 
             <section class="staff-workspace" data-staff-view="available">
                 <div class="staff-work-list-card">

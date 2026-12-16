@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Ficha do trabalho | Portal do cliente{% endblock %}
+{% block body_class %}client-work-detail-page{% endblock %}
+
+{% block body %}
+<main class="work-detail-page client-work-detail-main" id="client-work-detail"
+      data-work-id="{{ work_id }}">
+    <a class="work-detail-back" href="{% url 'core:client_portal' %}?view=orders">
+        <span aria-hidden="true">←</span> Voltar aos trabalhos
+    </a>
+
+    <p class="work-detail-status" id="client-work-loading" role="status" aria-live="polite">
+        A carregar ficha do trabalho…
+    </p>
+    <div class="work-detail-error" id="client-work-error" role="alert" hidden></div>
+
+    <div id="client-work-content" hidden>
+        <header class="work-detail-hero">
+            <div class="work-detail-hero-main">
+                <p class="eyebrow">FICHA DO TRABALHO</p>
+                <div class="work-detail-title-row">
+                    <h1 id="client-work-title">Trabalho</h1>
+                    <span class="status-pill status-active" id="client-work-state">—</span>
+                </div>
+                <p class="work-detail-subtitle" id="client-work-subtitle">—</p>
+            </div>
+            <div class="work-detail-hero-meta">
+                <div>
+                    <span>Referência</span>
+                    <strong id="client-work-reference">—</strong>
+                </div>
+                <div>
+                    <span>Estado da produção</span>
+                    <strong id="client-work-production-state">—</strong>
+                </div>
+            </div>
+        </header>
+
+        <nav class="work-detail-tabs" role="tablist" aria-label="Secções do trabalho">
+            <button class="work-detail-tab active" id="client-work-tab-data" type="button"
+                    role="tab" aria-selected="true" aria-controls="client-work-panel-data"
+                    data-work-tab="data">Dados</button>
+            <button class="work-detail-tab" id="client-work-tab-items" type="button"
+                    role="tab" aria-selected="false" aria-controls="client-work-panel-items"
+                    data-work-tab="items">Itens</button>
+            <button class="work-detail-tab" id="client-work-tab-odontogram" type="button"
+                    role="tab" aria-selected="false" aria-controls="client-work-panel-odontogram"
+                    data-work-tab="odontogram">Odontograma</button>
+            <button class="work-detail-tab" id="client-work-tab-content" type="button"
+                    role="tab" aria-selected="false" aria-controls="client-work-panel-content"
+                    data-work-tab="content">Notas e ficheiros</button>
+        </nav>
+
+        <section class="work-detail-tab-panel" id="client-work-panel-data" role="tabpanel"
+                 aria-labelledby="client-work-tab-data">
+            <section class="panel work-data-panel" aria-labelledby="client-work-data-heading">
+                <header class="work-data-heading">
+                    <p class="eyebrow">INFORMAÇÃO REGISTADA</p>
+                    <h2 id="client-work-data-heading">Dados do trabalho</h2>
+                    <p>Informação associada ao pedido e ao acompanhamento no laboratório.</p>
+                </header>
+                <div class="work-data-content">
+                    <dl class="work-data-grid">
+                        <div class="work-data-field">
+                            <dt>Paciente</dt>
+                            <dd id="client-work-patient">—</dd>
+                        </div>
+                        <div class="work-data-field">
+                            <dt>Clínica</dt>
+                            <dd id="client-work-client">—</dd>
+                        </div>
+                        <div class="work-data-field">
+                            <dt>Sexo / idade</dt>
+                            <dd id="client-work-demographics">—</dd>
+                        </div>
+                        <div class="work-data-field">
+                            <dt>Médico responsável</dt>
+                            <dd id="client-work-doctor">—</dd>
+                        </div>
+                        <div class="work-data-field">
+                            <dt>Natureza</dt>
+                            <dd id="client-work-nature">—</dd>
+                        </div>
+                        <div class="work-data-field">
+                            <dt>Cor</dt>
+                            <dd id="client-work-color">—</dd>
+                        </div>
+                        <div class="work-data-field">
+                            <dt>Criado em</dt>
+                            <dd id="client-work-created">—</dd>
+                        </div>
+                        <div class="work-data-field work-data-field-wide">
+                            <dt>Observações</dt>
+                            <dd id="client-work-observations">—</dd>
+                        </div>
+                    </dl>
+                    <aside class="panel work-consultation-panel work-data-consultation"
+                           aria-labelledby="client-work-consultation-heading">
+                        <p class="eyebrow">ACOMPANHAMENTO</p>
+                        <h2 id="client-work-consultation-heading">Próxima consulta</h2>
+                        <p class="work-consultation-date" id="client-work-consultation">—</p>
+                        <p class="work-consultation-caption">
+                            Data associada ao acompanhamento deste trabalho.
+                        </p>
+                    </aside>
+                </div>
+            </section>
+        </section>
+
+        <section class="work-detail-tab-panel" id="client-work-panel-items" role="tabpanel"
+                 aria-labelledby="client-work-tab-items" hidden>
+            <section class="panel work-items-panel" aria-labelledby="client-work-items-heading">
+                <header class="work-items-heading">
+                    <p class="eyebrow">ITENS DO TRABALHO</p>
+                    <h2 id="client-work-items-heading">Itens e materiais</h2>
+                    <p id="client-work-items-summary">—</p>
+                </header>
+                <div class="work-items-content">
+                    <ol class="work-items-list" id="client-work-items-list"></ol>
+                    <p class="work-items-empty" id="client-work-items-empty" hidden>
+                        Não existem itens dentários registados para este trabalho.
+                    </p>
+                    <section class="work-materials-section"
+                             aria-labelledby="client-work-materials-heading">
+                        <h3 id="client-work-materials-heading">Materiais</h3>
+                        <ul class="work-materials-list" id="client-work-materials-list"></ul>
+                        <p class="work-materials-empty" id="client-work-materials-empty" hidden>
+                            Sem materiais associados a este trabalho.
+                        </p>
+                    </section>
+                </div>
+            </section>
+        </section>
+
+        <section class="work-detail-tab-panel" id="client-work-panel-odontogram" role="tabpanel"
+                 aria-labelledby="client-work-tab-odontogram" hidden>
+            <section class="panel work-odontogram-panel"
+                     aria-labelledby="client-work-odontogram-heading">
+                <header class="work-odontogram-heading">
+                    <p class="eyebrow">ODONTOGRAMA</p>
+                    <h2 id="client-work-odontogram-heading">Dentes associados ao trabalho</h2>
+                    <p>Seleção FDI registada neste pedido.</p>
+                </header>
+                <div class="work-odontogram-content">
+                    <div class="work-odontogram">
+                        <div class="work-odontogram-arch">
+                            <span class="work-odontogram-arch-label">SUPERIOR</span>
+                            <div class="work-odontogram-row" id="client-work-odontogram-upper"
+                                 role="list" aria-label="Arcada superior"></div>
+                        </div>
+                        <div class="work-odontogram-arch">
+                            <span class="work-odontogram-arch-label">INFERIOR</span>
+                            <div class="work-odontogram-row" id="client-work-odontogram-lower"
+                                 role="list" aria-label="Arcada inferior"></div>
+                        </div>
+                    </div>
+                    <p class="work-odontogram-summary" id="client-work-odontogram-summary"
+                       role="status" aria-live="polite"></p>
+                </div>
+            </section>
+        </section>
+
+        <section class="work-detail-tab-panel" id="client-work-panel-content" role="tabpanel"
+                 aria-labelledby="client-work-tab-content" hidden>
+            <section class="panel work-content-panel"
+                     aria-labelledby="client-work-content-heading">
+                <header class="work-content-heading">
+                    <p class="eyebrow">CONTEÚDO PARTILHADO</p>
+                    <h2 id="client-work-content-heading">Notas e ficheiros</h2>
+                    <p>Notas e ficheiros que o laboratório partilhou contigo.</p>
+                </header>
+                <p class="work-content-status" id="client-work-content-status"
+                   role="status" aria-live="polite"></p>
+                <div class="client-shared-content">
+                    <section aria-labelledby="client-work-notes-heading">
+                        <h3 id="client-work-notes-heading">Notas</h3>
+                        <div class="client-shared-list" id="client-work-notes"></div>
+                    </section>
+                    <section aria-labelledby="client-work-files-heading">
+                        <h3 id="client-work-files-heading">Ficheiros</h3>
+                        <div class="client-shared-list" id="client-work-files"></div>
+                    </section>
+                </div>
+            </section>
+        </section>
+    </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{% static 'js/client-work-detail.js' %}?v=20261216-0001"></script>
+{% endblock %}

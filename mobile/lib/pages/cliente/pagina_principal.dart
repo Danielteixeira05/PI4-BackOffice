@@ -69,7 +69,9 @@ class _PortalClinicaPageState extends State<PortalClinicaPage> {
 
   static bool _estadoFinal(String estado) {
     final normalized = estado.toLowerCase();
-    return normalized.contains('conclu') || normalized.contains('cancel');
+    return normalized.contains('conclu') ||
+        normalized.contains('entreg') ||
+        normalized.contains('cancel');
   }
 
   void _abrirPerfil() {
@@ -204,37 +206,49 @@ class _PortalClinicaPageState extends State<PortalClinicaPage> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'PEDIDOS EM PROCESSAMENTO',
-                              style: TextStyle(
-                                color: AppColors.portalGold,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.1,
-                              ),
+                        child: InkWell(
+                          onTap: () => Navigator.of(context).pushNamed(
+                            AppRouteNames.clientPedidosPath,
+                            arguments: 'active',
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'PEDIDOS EM PROCESSAMENTO',
+                                  style: TextStyle(
+                                    color: AppColors.portalGold,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 1.1,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  _aCarregar
+                                      ? '…'
+                                      : '${_trabalhosAtivos.length}',
+                                  style: const TextStyle(
+                                    color: AppColors.portalGold,
+                                    fontSize: 42,
+                                    fontWeight: FontWeight.bold,
+                                    height: 1.0,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Ver pedidos ativos',
+                                  style: TextStyle(
+                                    color: AppColors.portalTextMuted,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _aCarregar ? '…' : '${_trabalhosAtivos.length}',
-                              style: const TextStyle(
-                                color: AppColors.portalGold,
-                                fontSize: 42,
-                                fontWeight: FontWeight.bold,
-                                height: 1.0,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Modo simplificado para acompanhamento',
-                              style: TextStyle(
-                                color: AppColors.portalTextMuted,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                       const SizedBox(width: 14),

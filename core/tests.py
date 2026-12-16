@@ -85,6 +85,8 @@ class DashboardTests(TestCase):
             2,
         )
         self.assertContains(client_response, 'id="client-order-type-tabs"')
+        self.assertContains(client_response, 'id="client-order-files" type="file"')
+        self.assertContains(client_response, 'id="client-order-selected-files"')
         self.assertContains(client_response, 'id="client-order-odontogram"')
         self.assertContains(client_response, "Mensagens")
         self.assertEqual(messages_response.status_code, 404)
@@ -109,6 +111,14 @@ class DashboardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Todos os trabalhos")
         self.assertContains(response, "/static/js/admin-work-list.js")
+
+    def test_admin_work_creation_page_has_active_file_upload(self):
+        response = self.client.get("/trabalhos/criar/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="work-files" type="file"')
+        self.assertContains(response, 'id="selected-work-files"')
+        self.assertNotContains(response, "Carregamento de ficheiros indisponível")
 
     def test_admin_work_detail_page_loads(self):
         response = self.client.get("/trabalhos/123/")
@@ -148,6 +158,16 @@ class DashboardTests(TestCase):
         self.assertContains(response, 'id="execution-start-stage-button"')
         self.assertContains(response, 'id="execution-start-stage"')
         self.assertContains(response, 'id="execution-start-collaborator"')
+
+    def test_client_work_detail_page_loads(self):
+        response = self.client.get("/cliente/trabalhos/123/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="client-work-detail"')
+        self.assertContains(response, 'data-work-id="123"')
+        self.assertContains(response, "Odontograma")
+        self.assertContains(response, "Notas e ficheiros")
+        self.assertContains(response, "/static/js/client-work-detail.js")
 
     def test_admin_reception_page_loads(self):
         response = self.client.get("/rececao-trabalhos/")
@@ -932,6 +952,52 @@ class WorkAccessApiTests(TransactionTestCase):
             self.api.post("/api/v1/trabalhos/criar/", {}, format="json").status_code,
             201,
         )
+
+    def test_create_work_stores_uploaded_files(self):
+        self.api.force_authenticate(user=self.admin)
+        document = SimpleUploadedFile(
+            "scan.pdf",
+            b"%PDF-1.4 test document",
+            content_type="application/pdf",
+        )
+
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                response = self.api.post(
+                    "/api/v1/trabalhos/criar/",
+                    {
+                        "client_id": str(self.client_one.pk),
+                        "patient_name": "Paciente de teste",
+                        "work_type": "Coroa",
+                        "nature": "Digital",
+                        "materials[0]": "Zircónia",
+                        "tooth_numbers[0]": "11",
+                        "ficheiros": [document],
+                    },
+                    format="multipart",
+                )
+
+                self.assertEqual(response.status_code, 201, response.data)
+                file_record = Ficheiro.objects.get(
+                    trabalho_id=response.data["id"],
+                )
+                self.assertEqual(file_record.nome_original, "scan.pdf")
+                self.assertFalse(file_record.visivel_cliente)
+                self.assertTrue(
+                    default_storage.exists(file_record.chave_armazenamento),
+                )
+                self.assertTrue(
+                    TrabalhoMaterial.objects.filter(
+                        trabalho_id=response.data["id"],
+                        material__nome="Zircónia",
+                    ).exists()
+                )
+                self.assertTrue(
+                    TrabalhoDente.objects.filter(
+                        trabalho_id=response.data["id"],
+                        numero_dente=11,
+                    ).exists()
+                )
 
     def test_manage_clients_permission_supports_database_backed_client_crud(self):
         self.api.force_authenticate(user=self.collaborator)

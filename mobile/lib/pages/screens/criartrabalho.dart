@@ -1,3 +1,5 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:material_ui/material_ui.dart';
 
 import '../route_names.dart';
@@ -18,6 +20,9 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
   final TextEditingController _materialController = TextEditingController();
   final TextEditingController _notasController = TextEditingController();
   final TextEditingController _dataController = TextEditingController();
+  static const _tamanhoMaximoFicheiro = 25 * 1024 * 1024;
+  static const _tamanhoMaximoTotal = 50 * 1024 * 1024;
+  static const _maximoFicheiros = 5;
 
   int? _clienteSelecionado;
   String? _tipoTrabalhoSelecionado;
@@ -27,6 +32,7 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
   final List<AdminReferencia> _tiposTrabalho = [];
   final List<String> _materiaisList = [];
   final List<int> _dentesSelecionados = [];
+  final List<AnexoTrabalhoAdmin> _ficheiros = [];
   bool _aCarregarOpcoes = true;
   bool _aSubmeter = false;
   String? _erro;
@@ -734,7 +740,7 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
   }
 
   Widget _buildOdontogramaSection() {
-    const dentes = [
+    const arcadaSuperior = [
       18,
       17,
       16,
@@ -751,6 +757,8 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
       26,
       27,
       28,
+    ];
+    const arcadaInferior = [
       38,
       37,
       36,
@@ -781,10 +789,72 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
           ),
         ),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          runSpacing: 2,
-          children: dentes.map(_buildToothSelector).toList(),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final rowWidth = constraints.maxWidth
+                .clamp(640.0, 900.0)
+                .toDouble();
+            return Column(
+              children: [
+                _buildToothArchRow(
+                  'Arcada superior',
+                  arcadaSuperior,
+                  superior: true,
+                  width: rowWidth,
+                ),
+                const SizedBox(height: 24),
+                _buildToothArchRow(
+                  'Arcada inferior',
+                  arcadaInferior,
+                  superior: false,
+                  width: rowWidth,
+                ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildToothArchRow(
+    String label,
+    List<int> teeth, {
+    required bool superior,
+    required double width,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white54, fontSize: 10),
+        ),
+        const SizedBox(height: 4),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: width,
+            height: 64,
+            child: Row(
+              children: [
+                for (var index = 0; index < teeth.length; index++)
+                  Expanded(
+                    child: Center(
+                      child: Transform.translate(
+                        offset: Offset(
+                          0,
+                          (superior ? 1 : -1) *
+                              (7.5 - (index - 7.5).abs()) *
+                              1.5,
+                        ),
+                        child: _buildToothSelector(teeth[index]),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ],
     );
@@ -857,10 +927,11 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
   }
 
   Future<void> _selecionarData() async {
+    final hoje = DateTime.now();
     final data = await showDatePicker(
       context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime(2000),
+      initialDate: hoje,
+      firstDate: DateTime(hoje.year, hoje.month, hoje.day),
       lastDate: DateTime(2100),
     );
 
@@ -868,6 +939,70 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
       _dataController.text =
           '${data.day.toString().padLeft(2, '0')}/${data.month.toString().padLeft(2, '0')}/${data.year}';
     }
+  }
+
+  Future<void> _selecionarFicheiros({required bool fotografias}) async {
+    try {
+      final resultado = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: fotografias
+            ? ['jpg', 'jpeg', 'png', 'gif', 'webp']
+            : ['pdf', 'stl', 'obj', 'ply', '3mf'],
+      );
+      if (resultado.isEmpty || !mounted) return;
+
+      if (_ficheiros.length + resultado.length > _maximoFicheiros) {
+        _mostrarMensagem('Podes anexar até $_maximoFicheiros ficheiros.');
+        return;
+      }
+
+      final novosFicheiros = <AnexoTrabalhoAdmin>[];
+      for (final ficheiro in resultado) {
+        final bytes = await ficheiro.readAsBytes();
+        if (bytes.length > _tamanhoMaximoFicheiro) {
+          _mostrarMensagem('Cada ficheiro pode ter no máximo 25 MB.');
+          return;
+        }
+        novosFicheiros.add(
+          AnexoTrabalhoAdmin(nome: ficheiro.name, bytes: bytes),
+        );
+      }
+
+      final tamanhoTotal = [
+        ..._ficheiros.map((ficheiro) => ficheiro.bytes.length),
+        ...novosFicheiros.map((ficheiro) => ficheiro.bytes.length),
+      ].fold<int>(0, (total, tamanho) => total + tamanho);
+      if (tamanhoTotal > _tamanhoMaximoTotal) {
+        _mostrarMensagem(
+          'O tamanho total dos ficheiros não pode exceder 50 MB.',
+        );
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _ficheiros.addAll(novosFicheiros));
+    } on PlatformException catch (error) {
+      if (mounted) {
+        _mostrarMensagem(
+          error.message ?? 'Não foi possível selecionar os ficheiros.',
+        );
+      }
+    }
+  }
+
+  void _removerFicheiro(AnexoTrabalhoAdmin ficheiro) {
+    setState(() => _ficheiros.remove(ficheiro));
+  }
+
+  void _mostrarMensagem(String mensagem) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(mensagem)));
+  }
+
+  String _formatarTamanho(int bytes) {
+    if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).ceil()} KB';
+    }
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
   Widget _buildNotasField() {
@@ -925,30 +1060,73 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
             Expanded(
               child: _buildUploadCard(
                 Icons.add_photo_alternate_outlined,
-                'Imagem',
+                'Fotografias',
+                fotografias: true,
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _buildUploadCard(Icons.attach_file, 'Outro ficheiro'),
+              child: _buildUploadCard(
+                Icons.attach_file,
+                'Ficheiros',
+                fotografias: false,
+              ),
             ),
           ],
         ),
+        const SizedBox(height: 6),
+        const Text(
+          'Até 5 ficheiros, 25 MB por ficheiro e 50 MB no total.',
+          style: TextStyle(color: textGrey, fontSize: 10),
+        ),
+        if (_ficheiros.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final ficheiro in _ficheiros)
+                InputChip(
+                  avatar: Icon(
+                    ficheiro.nome.toLowerCase().endsWith('.jpg') ||
+                            ficheiro.nome.toLowerCase().endsWith('.jpeg') ||
+                            ficheiro.nome.toLowerCase().endsWith('.png') ||
+                            ficheiro.nome.toLowerCase().endsWith('.gif') ||
+                            ficheiro.nome.toLowerCase().endsWith('.webp')
+                        ? Icons.image_outlined
+                        : Icons.insert_drive_file_outlined,
+                    color: goldPrimary,
+                    size: 18,
+                  ),
+                  label: SizedBox(
+                    width: 200,
+                    child: Text(
+                      '${ficheiro.nome} · ${_formatarTamanho(ficheiro.bytes.length)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  deleteButtonTooltipMessage: 'Remover ${ficheiro.nome}',
+                  onDeleted: _aSubmeter
+                      ? null
+                      : () => _removerFicheiro(ficheiro),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }
 
-  Widget _buildUploadCard(IconData icon, String label) {
+  Widget _buildUploadCard(
+    IconData icon,
+    String label, {
+    required bool fotografias,
+  }) {
     return InkWell(
-      onTap: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'O carregamento de ficheiros ainda não está disponível.',
-            ),
-          ),
-        );
-      },
+      onTap: _aSubmeter
+          ? null
+          : () => _selecionarFicheiros(fotografias: fotografias),
       borderRadius: BorderRadius.circular(12),
       child: Container(
         height: 82,
@@ -1029,6 +1207,15 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
         int.parse(values[1]),
         int.parse(values[0]),
       );
+      final hoje = DateTime.now();
+      if (dataConsulta.isBefore(DateTime(hoje.year, hoje.month, hoje.day))) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não é possível selecionar uma data no passado.'),
+          ),
+        );
+        return;
+      }
     }
 
     setState(() {
@@ -1054,6 +1241,7 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
         materiais: materiais,
         dentes: List.of(_dentesSelecionados),
         dataConsulta: dataConsulta,
+        ficheiros: List.of(_ficheiros),
         notas: _notasController.text.trim().isEmpty
             ? null
             : _notasController.text.trim(),
