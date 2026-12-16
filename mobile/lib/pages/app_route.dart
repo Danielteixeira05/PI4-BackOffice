@@ -5,6 +5,10 @@ import 'cliente/notificacoes_cliente.dart';
 import 'cliente/novo_pedido.dart';
 import 'cliente/os_meus_pedidos.dart';
 import 'cliente/pagina_principal.dart';
+import 'colaborador/detalhe_trabalho_colaborador.dart';
+import 'colaborador/historico_colaborador.dart';
+import 'colaborador/notas_colaborador.dart';
+import 'colaborador/perfil_colaborador.dart';
 import 'route_names.dart';
 import 'screens/criartrabalho.dart';
 import 'screens/detalhe_trabalho_page.dart';
@@ -31,6 +35,19 @@ class AppRoutes {
     mainPath: (context) => const PaginaPrincipal(),
     adminPath: (context) => const HomeAdminPage(),
     collaboratorPath: (context) => const HomeColaboradorPage(),
+    AppRouteNames.collaboratorWorkDetailPath: (context) {
+      final argument = ModalRoute.of(context)?.settings.arguments;
+      if (argument is int && argument > 0) {
+        return DetalheTrabalhoColaboradorPage(trabalhoId: argument);
+      }
+      return const HomeColaboradorPage();
+    },
+    AppRouteNames.collaboratorHistoryPath: (context) =>
+        const HistoricoColaboradorPage(),
+    AppRouteNames.collaboratorNotesPath: (context) =>
+        const NotasColaboradorPage(),
+    AppRouteNames.collaboratorProfilePath: (context) =>
+        const PerfilColaboradorPage(),
     AppRouteNames.adminTrabalhosPath: (context) => const TrabalhosAdminPage(),
     AppRouteNames.adminTrabalhoDetalhePath: (context) {
       final argument = ModalRoute.of(context)?.settings.arguments;
