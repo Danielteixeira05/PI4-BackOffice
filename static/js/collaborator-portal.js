@@ -201,10 +201,20 @@ function renderStageManagement(work, execution, readOnly) {
     heading.append(icon, titleBlock);
 
     if (!stage) {
+        const workIsClosed = isCompletedWork(work.estado || execution.estado_trabalho);
         const hasAvailableStages = stages.some(
             (item) => item.ativa && item.estado === "pendente",
         ) || availableTemplates.length > 0;
-        if (hasAvailableStages || canManage) {
+        if (workIsClosed && !readOnly) {
+            const button = makeElement(
+                "button",
+                "execution-stage-action is-primary",
+                "Reabrir trabalho",
+            );
+            button.type = "button";
+            button.addEventListener("click", () => openStaffReopenDialog(work));
+            heading.append(button);
+        } else if (hasAvailableStages || canManage) {
             const button = makeElement(
                 "button",
                 "execution-stage-action is-primary",
@@ -215,8 +225,7 @@ function renderStageManagement(work, execution, readOnly) {
             heading.append(button);
         }
         panel.append(heading);
-        if (!hasAvailableStages && !canManage) {
-            const workIsClosed = ["Concluído", "Entregue"].includes(work.estado);
+        if (!hasAvailableStages && !canManage && !workIsClosed) {
             const workIsCancelled = work.estado === "Cancelado";
             panel.append(
                 makeElement(
@@ -307,6 +316,55 @@ function renderStageManagement(work, execution, readOnly) {
         );
     }
     return panel;
+}
+
+function isCompletedWork(state) {
+    return ["concluido", "entregue"].includes(
+        String(state || "")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLocaleLowerCase("pt-PT"),
+    );
+}
+
+function openStaffReopenDialog(work) {
+    const dialog = document.querySelector("#staff-reopen-dialog");
+    dialog.dataset.workId = String(work.id);
+    document.querySelector("#staff-reopen-reason").value = "";
+    document.querySelector("#staff-reopen-error").hidden = true;
+    dialog.showModal();
+}
+
+async function submitStaffReopen(event) {
+    event.preventDefault();
+    const dialog = document.querySelector("#staff-reopen-dialog");
+    const reason = document.querySelector("#staff-reopen-reason").value.trim();
+    const error = document.querySelector("#staff-reopen-error");
+    const submit = document.querySelector("#staff-reopen-submit");
+    if (!reason) {
+        error.textContent = "Indica a reparação ou o motivo da reabertura.";
+        error.hidden = false;
+        return;
+    }
+
+    submit.disabled = true;
+    error.hidden = true;
+    setNotice("A reabrir trabalho…");
+    try {
+        const result = await apiRequest(
+            `/api/v1/trabalhos/${encodeURIComponent(dialog.dataset.workId)}/reabrir/`,
+            { method: "POST", body: { justificacao: reason } },
+        );
+        dialog.close();
+        await loadPortal();
+        setNotice(result.detail || "Trabalho reaberto.");
+    } catch (requestError) {
+        error.textContent = requestError.message || "Não foi possível reabrir o trabalho.";
+        error.hidden = false;
+        setNotice(error.textContent, true);
+    } finally {
+        submit.disabled = false;
+    }
 }
 
 function populateCollaboratorSelect(select, collaborators, placeholder) {
@@ -564,6 +622,10 @@ async function submitStageDialog(event) {
 }
 
 document.querySelector("#staff-stage-form").addEventListener("submit", submitStageDialog);
+document.querySelector("#staff-reopen-form").addEventListener("submit", submitStaffReopen);
+document.querySelector("#staff-reopen-cancel").addEventListener("click", () => {
+    document.querySelector("#staff-reopen-dialog").close();
+});
 document.querySelector("#staff-stage-dialog-cancel").addEventListener("click", () => {
     document.querySelector("#staff-stage-dialog").close();
 });

@@ -405,6 +405,28 @@
             </form>
         </dialog>
 
+        <dialog class="execution-action-dialog" id="work-reopen-dialog"
+                aria-labelledby="work-reopen-dialog-title">
+            <form id="work-reopen-form">
+                <p class="eyebrow">TRABALHO CONCLUÍDO</p>
+                <h2 id="work-reopen-dialog-title">Reabrir trabalho</h2>
+                <p>As etapas concluídas serão mantidas. Indica a reparação ou o motivo da reabertura.</p>
+                <label class="execution-dialog-field">
+                    <span>Reparação ou motivo</span>
+                    <textarea id="work-reopen-reason" maxlength="2000" required
+                              placeholder="Descreve a reparação ou o motivo da reabertura"></textarea>
+                </label>
+                <p class="execution-dialog-error" id="work-reopen-error"
+                   role="alert" hidden></p>
+                <div class="execution-dialog-actions">
+                    <button class="button-secondary" id="work-reopen-cancel"
+                            type="button">Cancelar</button>
+                    <button class="button-primary" id="work-reopen-submit"
+                            type="submit">Reabrir trabalho</button>
+                </div>
+            </form>
+        </dialog>
+
         <div class="execution-tools-grid">
             <section class="panel execution-tool-panel" aria-labelledby="execution-notes-heading">
                 <div class="execution-panel-heading">
@@ -468,5 +490,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{% static 'js/admin-work-detail.js' %}?v=20261217-0005"></script>
+<script type="module" src="{% static 'js/admin-work-detail.js' %}?v=20261217-0006"></script>
 {% endblock %}

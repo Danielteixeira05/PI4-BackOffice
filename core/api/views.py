@@ -106,6 +106,7 @@ from .serializers import (
     TemplateEtapaCreateSerializer,
     TemplateEtapaSerializer,
     TipoTrabalhoSerializer,
+    TrabalhoReabrirSerializer,
 )
 
 COLLABORATOR_HIDDEN_WORK_STATES = (
@@ -1163,15 +1164,30 @@ class TrabalhoRealizadosView(APIView):
 
 
 class TrabalhoReabrirView(APIView):
-    permission_classes = (HasDelegatedPermission,)
-    permission_code = GERIR_TRABALHOS
+    permission_classes = (IsLaboratoryStaff,)
     completed_states = ("concluido", "Concluído", "Entregue")
 
     def post(self, request, pk):
+        role = get_user_role(request.user)
+        if role == ADMINISTRATOR:
+            if not user_has_permission(request.user, GERIR_TRABALHOS):
+                raise PermissionDenied(
+                    "Só quem pode gerir trabalhos pode reabrir trabalhos."
+                )
+            work_queryset = Trabalho.objects.all()
+        else:
+            work_queryset = Trabalho.objects.filter(
+                pk__in=RegistoEtapa.objects.filter(
+                    colaborador_id=request.user.pk,
+                ).values_list("etapa_trabalho__trabalho_id", flat=True)
+            )
+
+        serializer = TrabalhoReabrirSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
         now = timezone.now()
         with transaction.atomic():
             work = get_object_or_404(
-                Trabalho.objects.select_for_update(),
+                work_queryset.select_for_update(),
                 pk=pk,
             )
             if work.estado not in self.completed_states:
@@ -1179,22 +1195,6 @@ class TrabalhoReabrirView(APIView):
                     {"detail": "Só é possível reabrir trabalhos concluídos ou entregues."}
                 )
 
-            next_order = (
-                EtapaTrabalho.objects.filter(trabalho=work).aggregate(
-                    highest_order=Max("ordem")
-                )["highest_order"]
-                or 0
-            ) + 1
-            stage = EtapaTrabalho.objects.create(
-                trabalho=work,
-                template_etapa=None,
-                nome="Reparação / manutenção",
-                ordem=next_order,
-                estado="pendente",
-                ativa=True,
-                criada_em=now,
-                atualizada_em=now,
-            )
             previous_state = work.estado
             work.estado = "em_progresso"
             work.data_finalizacao = None
@@ -1216,10 +1216,10 @@ class TrabalhoReabrirView(APIView):
                 entidade_id=work.pk,
                 acao="atualizar",
                 detalhes={
-                    "acao": "trabalho_reaberto_reparacao",
+                    "acao": "trabalho_reaberto",
                     "estado_anterior": previous_state,
                     "estado_novo": work.estado,
-                    "etapa": stage.nome,
+                    "justificacao": serializer.validated_data["justificacao"],
                 },
                 data_hora=now,
             )
@@ -1227,8 +1227,8 @@ class TrabalhoReabrirView(APIView):
         return Response(
             {
                 "trabalho_id": work.pk,
-                "etapa_id": stage.pk,
                 "estado": "Em Processamento",
+                "detail": "Trabalho reaberto.",
             }
         )
 
@@ -1410,6 +1410,7 @@ class TrabalhoExecucaoView(APIView):
                 "retomar": "Etapa retomada",
                 "standby": "Etapa em standby",
                 "cancelar": "Etapa reaberta",
+                "trabalho_reaberto": "Trabalho reaberto",
                 "trabalho_reaberto_reparacao": "Trabalho reaberto para reparação/manutenção",
                 "concluir": (
                     "Etapa concluída · próxima etapa indicada"
@@ -1422,8 +1423,10 @@ class TrabalhoExecucaoView(APIView):
 
             if action == "pedido_cliente_criado":
                 detail_parts.append("Estado: Em Avaliação")
-            elif action == "trabalho_reaberto_reparacao":
-                if details.get("etapa"):
+            elif action in ("trabalho_reaberto", "trabalho_reaberto_reparacao"):
+                if details.get("justificacao"):
+                    detail_parts.append(str(details["justificacao"]))
+                elif details.get("etapa"):
                     detail_parts.append(f"Etapa criada: {details['etapa']}")
             elif audit.entidade == "etapa_trabalho":
                 previous_state = details.get("estado_anterior")

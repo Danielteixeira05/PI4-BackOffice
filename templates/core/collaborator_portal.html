@@ -173,11 +173,32 @@
                     </div>
                 </form>
             </dialog>
+            <dialog class="execution-action-dialog" id="staff-reopen-dialog"
+                    aria-labelledby="staff-reopen-dialog-title">
+                <form id="staff-reopen-form">
+                    <p class="eyebrow">TRABALHO CONCLUÍDO</p>
+                    <h2 id="staff-reopen-dialog-title">Reabrir trabalho</h2>
+                    <p>As etapas concluídas serão mantidas. Indica a reparação ou o motivo da reabertura.</p>
+                    <label class="execution-dialog-field">
+                        <span>Reparação ou motivo</span>
+                        <textarea id="staff-reopen-reason" maxlength="2000" required
+                                  placeholder="Descreve a reparação ou o motivo da reabertura"></textarea>
+                    </label>
+                    <p class="execution-dialog-error" id="staff-reopen-error"
+                       role="alert" hidden></p>
+                    <div class="execution-dialog-actions">
+                        <button class="button-secondary" id="staff-reopen-cancel"
+                                type="button">Cancelar</button>
+                        <button class="button-primary" id="staff-reopen-submit"
+                                type="submit">Reabrir trabalho</button>
+                    </div>
+                </form>
+            </dialog>
         </div>
     </main>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{% static 'js/collaborator-portal.js' %}?v=20261217-0004"></script>
+<script type="module" src="{% static 'js/collaborator-portal.js' %}?v=20261217-0005"></script>
 {% endblock %}

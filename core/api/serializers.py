@@ -926,6 +926,14 @@ class NotaExecucaoCreateSerializer(serializers.Serializer):
     visivel_cliente = serializers.BooleanField(required=False, default=False)
 
 
+class TrabalhoReabrirSerializer(serializers.Serializer):
+    justificacao = serializers.CharField(
+        max_length=2000,
+        allow_blank=False,
+        trim_whitespace=True,
+    )
+
+
 class TrabalhoFicheiroUploadSerializer(serializers.Serializer):
     ficheiro = serializers.FileField()
     visivel_cliente = serializers.BooleanField(required=False, default=False)
@@ -1114,6 +1122,13 @@ class ClientePedidoCreateSerializer(serializers.Serializer):
         return unique_materials
 
     def validate(self, attrs):
+        today = timezone.localdate()
+        for field in ("data_proxima_consulta", "data_limite"):
+            date = attrs.get(field)
+            if date is not None and date < today:
+                raise serializers.ValidationError(
+                    {field: "Não é possível selecionar uma data no passado."}
+                )
         if attrs.get("materiais") and attrs.get("materiais_catalogo"):
             raise serializers.ValidationError(
                 {"materiais": "Indica os materiais por nome ou por ID, não ambos."}

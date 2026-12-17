@@ -316,18 +316,27 @@ function renderExecutionStage(stage, stages, availableTemplates) {
     actionList.replaceChildren();
 
     if (!stage) {
+        const workAlreadyCompleted = isCompletedWork(executionData?.estado_trabalho);
         const hasOpenStages = stages.some((item) => item.ativa && item.estado === "pendente");
         const hasAvailableStages = hasOpenStages || availableTemplates.length > 0;
         const canCreateStage = canManageWorks;
+        const canReopen = canManageWorks || currentUser.perfil === "colaborador";
         panel.classList.add("is-empty");
         panel.classList.remove("is-active");
-        icon.textContent = "+";
+        icon.textContent = workAlreadyCompleted ? "✓" : "+";
         eyebrow.hidden = true;
-        startButton.hidden = false;
-        startButton.disabled = !hasAvailableStages && !canCreateStage;
-        currentStageTitle.textContent = "Nenhuma etapa ativa";
-        currentStageCaption.textContent = "Qualquer etapa pode ser escolhida a seguir.";
-        noStageMessage.hidden = hasAvailableStages || canCreateStage;
+        startButton.hidden = workAlreadyCompleted && !canReopen;
+        startButton.textContent = workAlreadyCompleted ? "Reabrir trabalho" : "Escolher etapa";
+        startButton.disabled = workAlreadyCompleted
+            ? false
+            : !hasAvailableStages && !canCreateStage;
+        currentStageTitle.textContent = workAlreadyCompleted
+            ? "Trabalho concluído"
+            : "Nenhuma etapa ativa";
+        currentStageCaption.textContent = workAlreadyCompleted
+            ? "As etapas concluídas serão mantidas ao reabrir."
+            : "Qualquer etapa pode ser escolhida a seguir.";
+        noStageMessage.hidden = workAlreadyCompleted || hasAvailableStages || canCreateStage;
         actionList.hidden = true;
         return;
     }
@@ -433,6 +442,58 @@ function stageOverviewState(state) {
         return { label: "Standby", tone: "standby" };
     }
     return { label: "Por fazer", tone: "pending" };
+}
+
+function isCompletedWork(state) {
+    return ["concluido", "entregue"].includes(
+        String(state || "")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLocaleLowerCase("pt-PT"),
+    );
+}
+
+function openWorkReopenDialog() {
+    document.querySelector("#work-reopen-reason").value = "";
+    document.querySelector("#work-reopen-error").hidden = true;
+    document.querySelector("#work-reopen-dialog").showModal();
+}
+
+async function submitWorkReopen(event) {
+    event.preventDefault();
+    const dialog = document.querySelector("#work-reopen-dialog");
+    const reason = document.querySelector("#work-reopen-reason").value.trim();
+    const error = document.querySelector("#work-reopen-error");
+    const submit = document.querySelector("#work-reopen-submit");
+    if (!reason) {
+        error.textContent = "Indica a reparação ou o motivo da reabertura.";
+        error.hidden = false;
+        return;
+    }
+
+    submit.disabled = true;
+    error.hidden = true;
+    const status = document.querySelector("#execution-action-status");
+    status.textContent = "A reabrir trabalho…";
+    try {
+        const result = await apiRequest(
+            `/api/v1/trabalhos/${encodeURIComponent(workId)}/reabrir/`,
+            { method: "POST", body: { justificacao: reason } },
+        );
+        const work = await apiRequest(
+            `/api/v1/trabalhos/${encodeURIComponent(workId)}/`,
+        );
+        renderWork(work);
+        dialog.close();
+        status.textContent = result.detail || "Trabalho reaberto.";
+        await loadExecution();
+    } catch (requestError) {
+        error.textContent = requestError.message || "Não foi possível reabrir o trabalho.";
+        error.hidden = false;
+        status.textContent = error.textContent;
+    } finally {
+        submit.disabled = false;
+    }
 }
 
 function renderWorkStages(stages) {
@@ -1401,7 +1462,15 @@ document.querySelector("#execution-complete-work-button").addEventListener(
     finalizeWork,
 );
 document.querySelector("#execution-start-stage-button").addEventListener("click", () => {
-    openExecutionDialog("iniciar", null);
+    if (isCompletedWork(executionData?.estado_trabalho)) {
+        openWorkReopenDialog();
+    } else {
+        openExecutionDialog("iniciar", null);
+    }
+});
+document.querySelector("#work-reopen-form").addEventListener("submit", submitWorkReopen);
+document.querySelector("#work-reopen-cancel").addEventListener("click", () => {
+    document.querySelector("#work-reopen-dialog").close();
 });
 document.querySelector("#execution-start-stage").addEventListener("change", (event) => {
     const customNameField = document.querySelector("#execution-start-custom-name-field");

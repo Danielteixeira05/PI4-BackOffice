@@ -18,6 +18,25 @@ const maximumOrderFiles = 5;
 const maximumOrderFileSize = 25 * 1024 * 1024;
 const maximumOrderFilesSize = 50 * 1024 * 1024;
 
+function getLocalDateValue(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+}
+
+function setMinimumOrderDates() {
+    const today = getLocalDateValue(new Date());
+    document.querySelectorAll(
+        '#client-order-form input[type="date"]',
+    ).forEach((input) => {
+        input.min = today;
+    });
+    return today;
+}
+
+setMinimumOrderDates();
+
 document.querySelector("#client-logout").addEventListener("click", () => {
     clearSession();
     window.location.replace("/");
@@ -547,6 +566,14 @@ async function submitOrder(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const submit = document.querySelector("#client-order-submit");
+    const today = setMinimumOrderDates();
+    const pastDateInput = [...form.querySelectorAll('input[type="date"]')]
+        .find((input) => input.value && input.value < today);
+    if (pastDateInput) {
+        setNotice("Não é possível selecionar uma data no passado.", true);
+        pastDateInput.focus();
+        return;
+    }
     const formData = new FormData(form);
     const typeId = document.querySelector("#client-order-type-id").value;
     if (!typeId) {

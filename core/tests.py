@@ -75,6 +75,7 @@ class DashboardTests(TestCase):
         self.assertContains(collaborator_response, 'id="staff-completed-list"')
         self.assertNotContains(collaborator_response, 'id="staff-completed-detail"')
         self.assertContains(collaborator_response, 'id="staff-stage-form"')
+        self.assertContains(collaborator_response, 'id="staff-reopen-dialog"')
         self.assertEqual(collaborator_response.content.count(b'class="nav-icon"'), 3)
         self.assertNotContains(collaborator_response, "ESTGV")
         self.assertNotContains(collaborator_response, "TECNOLOGIAS E DESIGN DE MULTIMÉDIA")
@@ -172,6 +173,8 @@ class DashboardTests(TestCase):
         self.assertContains(response, 'id="execution-start-stage-button"')
         self.assertContains(response, 'id="execution-start-stage"')
         self.assertContains(response, 'id="execution-start-collaborator"')
+        self.assertContains(response, 'id="work-reopen-dialog"')
+        self.assertContains(response, "Reabrir trabalho")
 
     def test_client_work_detail_page_loads(self):
         response = self.client.get("/cliente/trabalhos/123/")
@@ -197,6 +200,7 @@ class DashboardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Histórico")
         self.assertContains(response, "/static/js/admin-work-history.js")
+        self.assertContains(response, 'id="history-reopen-dialog"')
 
     def test_admin_client_page_loads(self):
         response = self.client.get("/clientes/")
@@ -2537,7 +2541,7 @@ class WorkAccessApiTests(TransactionTestCase):
             [self.completed_work.pk],
         )
 
-    def test_admin_can_reopen_completed_work_for_repair(self):
+    def test_admin_reopens_completed_work_without_changing_completed_stages(self):
         template = self.create_template_stage("Acabamento", 1)
         completed_stage = self.create_work_stage(
             self.completed_work,
@@ -2551,7 +2555,9 @@ class WorkAccessApiTests(TransactionTestCase):
         self.api.force_authenticate(user=self.admin)
 
         response = self.api.post(
-            f"/api/v1/trabalhos/{self.completed_work.pk}/reabrir/"
+            f"/api/v1/trabalhos/{self.completed_work.pk}/reabrir/",
+            {"justificacao": "Reparar uma fissura na coroa."},
+            format="json",
         )
 
         self.assertEqual(response.status_code, 200)
@@ -2560,19 +2566,33 @@ class WorkAccessApiTests(TransactionTestCase):
         self.assertIsNone(self.completed_work.data_finalizacao)
         completed_stage.refresh_from_db()
         self.assertEqual(completed_stage.estado, "concluida")
-        repair_stage = EtapaTrabalho.objects.get(pk=response.data["etapa_id"])
-        self.assertEqual(repair_stage.nome, "Reparação / manutenção")
-        self.assertEqual(repair_stage.ordem, 2)
-        self.assertEqual(repair_stage.estado, "pendente")
+        self.assertEqual(
+            EtapaTrabalho.objects.filter(trabalho=self.completed_work).count(),
+            1,
+        )
+        self.assertEqual(response.data["detail"], "Trabalho reaberto.")
         self.assertTrue(
             Auditoria.objects.filter(
                 trabalho=self.completed_work,
-                detalhes__acao="trabalho_reaberto_reparacao",
+                detalhes__acao="trabalho_reaberto",
+                detalhes__justificacao="Reparar uma fissura na coroa.",
             ).exists()
+        )
+        execution = self.api.get(
+            f"/api/v1/trabalhos/{self.completed_work.pk}/execucao/"
+        )
+        self.assertTrue(
+            any(
+                item["titulo"] == "Trabalho reaberto"
+                and "Reparar uma fissura na coroa." in item["detalhe"]
+                for item in execution.data["atividade"]
+            )
         )
         self.assertEqual(
             self.api.post(
-                f"/api/v1/trabalhos/{self.completed_work.pk}/reabrir/"
+                f"/api/v1/trabalhos/{self.completed_work.pk}/reabrir/",
+                {"justificacao": "Tentar reabrir novamente."},
+                format="json",
             ).status_code,
             400,
         )
@@ -2590,6 +2610,70 @@ class WorkAccessApiTests(TransactionTestCase):
             self.completed_work.pk,
             {item["id"] for item in collaborator_works.data},
         )
+
+    def test_collaborator_can_reopen_completed_work_they_worked_on(self):
+        template = self.create_template_stage("Acabamento", 1)
+        completed_stage = self.create_work_stage(
+            self.completed_work,
+            template,
+            "Acabamento",
+            1,
+            state="concluida",
+        )
+        now = django_timezone.now()
+        RegistoEtapa.objects.create(
+            etapa_trabalho=completed_stage,
+            colaborador=self.collaborator.colaborador,
+            nome_etapa_snapshot=completed_stage.nome,
+            resultado="concluido",
+            data_inicio=now,
+            data_fim=now,
+        )
+        self.completed_work.data_finalizacao = now
+        self.completed_work.save(update_fields=("data_finalizacao",))
+        self.api.force_authenticate(user=self.collaborator)
+
+        response = self.api.post(
+            f"/api/v1/trabalhos/{self.completed_work.pk}/reabrir/",
+            {"justificacao": "Ajustar o encaixe."},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.completed_work.refresh_from_db()
+        completed_stage.refresh_from_db()
+        self.assertEqual(self.completed_work.estado, "em_progresso")
+        self.assertEqual(completed_stage.estado, "concluida")
+        self.assertEqual(
+            EtapaTrabalho.objects.filter(trabalho=self.completed_work).count(),
+            1,
+        )
+
+    def test_collaborator_cannot_reopen_completed_work_they_did_not_work_on(self):
+        self.api.force_authenticate(user=self.collaborator)
+
+        response = self.api.post(
+            f"/api/v1/trabalhos/{self.completed_work.pk}/reabrir/",
+            {"justificacao": "Motivo de teste."},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.completed_work.refresh_from_db()
+        self.assertEqual(self.completed_work.estado, "Concluído")
+
+    def test_reopening_completed_work_requires_a_reason(self):
+        self.api.force_authenticate(user=self.admin)
+
+        response = self.api.post(
+            f"/api/v1/trabalhos/{self.completed_work.pk}/reabrir/",
+            {"justificacao": "  "},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.completed_work.refresh_from_db()
+        self.assertEqual(self.completed_work.estado, "Concluído")
 
     def test_collaborator_without_reception_permission_is_denied(self):
         self.api.force_authenticate(user=self.collaborator)
@@ -2692,6 +2776,8 @@ class WorkAccessApiTests(TransactionTestCase):
         free_text_material_name = "Resina personalizada"
         template = self.create_template_stage("Fresagem", 1)
         self.api.force_authenticate(user=self.client_one.utilizador)
+        deadline = django_timezone.localdate() + timedelta(days=10)
+        consultation_date = django_timezone.localdate() + timedelta(days=15)
 
         catalog_response = self.api.get("/api/v1/cliente/catalogo/")
         response = self.api.post(
@@ -2707,8 +2793,8 @@ class WorkAccessApiTests(TransactionTestCase):
                 "dentes": [11, 21],
                 "cor": "A2",
                 "observacoes": "Pedido de teste",
-                "data_proxima_consulta": "2027-01-15",
-                "data_limite": "2027-01-10",
+                "data_proxima_consulta": consultation_date.isoformat(),
+                "data_limite": deadline.isoformat(),
                 "prioridade": "Urgente",
             },
             format="json",
@@ -2724,8 +2810,8 @@ class WorkAccessApiTests(TransactionTestCase):
         self.assertIsNone(order.data_aceitacao)
         self.assertEqual(work.estado, "pendente")
         self.assertEqual(work.natureza, "Prótese fixa")
-        self.assertEqual(work.data_limite.isoformat(), "2027-01-10")
-        self.assertEqual(work.data_proxima_consulta.isoformat(), "2027-01-15")
+        self.assertEqual(work.data_limite, deadline)
+        self.assertEqual(work.data_proxima_consulta, consultation_date)
         self.assertEqual(work.observacoes, "[Urgente] Pedido de teste")
         free_text_material = Material.objects.get(nome=free_text_material_name)
         self.assertCountEqual(
@@ -2771,7 +2857,10 @@ class WorkAccessApiTests(TransactionTestCase):
             ["Zircónia", free_text_material_name],
         )
         self.assertEqual(reception_work["dentes"], [11, 21])
-        self.assertEqual(reception_work["data_limite"].isoformat(), "2027-01-10")
+        self.assertEqual(
+            reception_work["data_limite"].isoformat(),
+            deadline.isoformat(),
+        )
         self.assertEqual(reception_work["observacoes"], "[Urgente] Pedido de teste")
 
         self.api.force_authenticate(user=self.collaborator)
@@ -2780,6 +2869,54 @@ class WorkAccessApiTests(TransactionTestCase):
             work.pk,
             {item["id"] for item in collaborator_works.data},
         )
+
+    def test_client_request_rejects_past_consultation_and_deadline_dates(self):
+        self.api.force_authenticate(user=self.client_one.utilizador)
+        yesterday = (django_timezone.localdate() - timedelta(days=1)).isoformat()
+        payload = {
+            "paciente_nome": "Paciente Pedido",
+            "tipo_trabalho_id": self.work_type.pk,
+            "natureza": "Prótese fixa",
+        }
+
+        for field in ("data_proxima_consulta", "data_limite"):
+            with self.subTest(field=field):
+                response = self.api.post(
+                    "/api/v1/cliente/pedidos/",
+                    {**payload, field: yesterday},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(field, response.data)
+
+        self.assertFalse(
+            Encomenda.objects.filter(
+                cliente=self.client_one,
+                paciente_nome="Paciente Pedido",
+            ).exists()
+        )
+
+    def test_client_request_accepts_today_and_future_dates(self):
+        self.api.force_authenticate(user=self.client_one.utilizador)
+        today = django_timezone.localdate()
+        tomorrow = today + timedelta(days=1)
+
+        response = self.api.post(
+            "/api/v1/cliente/pedidos/",
+            {
+                "paciente_nome": "Paciente com datas válidas",
+                "tipo_trabalho_id": self.work_type.pk,
+                "natureza": "Prótese fixa",
+                "data_proxima_consulta": today.isoformat(),
+                "data_limite": tomorrow.isoformat(),
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        work = Trabalho.objects.get(pk=response.data["trabalho_id"])
+        self.assertEqual(work.data_proxima_consulta, today)
+        self.assertEqual(work.data_limite, tomorrow)
 
     def test_client_request_accepts_free_text_material_names(self):
         self.api.force_authenticate(user=self.client_one.utilizador)
