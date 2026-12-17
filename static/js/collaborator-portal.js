@@ -6,7 +6,6 @@ const activeList = document.querySelector("#staff-work-list");
 const completedList = document.querySelector("#staff-completed-list");
 const notesWorkList = document.querySelector("#staff-notes-work-list");
 const activeDetail = document.querySelector("#staff-work-detail");
-const completedDetail = document.querySelector("#staff-completed-detail");
 const notesDetail = document.querySelector("#staff-team-notes");
 const viewButtons = [...document.querySelectorAll("[data-staff-view-button]")];
 const views = [...document.querySelectorAll("[data-staff-view]")];
@@ -15,8 +14,8 @@ let currentUser;
 let activeWorks = [];
 let completedWorks = [];
 let selectedWorkId = null;
-let selectedCompletedId = null;
 let selectedNotesWorkId = null;
+const requestedView = new URLSearchParams(window.location.search).get("view");
 
 document.querySelector("#staff-logout").addEventListener("click", () => {
     clearSession();
@@ -89,17 +88,22 @@ function getArray(data) {
     return Array.isArray(data?.results) ? data.results : [];
 }
 
-function renderWorkList(container, works, selectedId, onSelect, emptyText) {
+function renderWorkList(container, works, selectedId, onSelect, emptyText, hrefForWork = null) {
     container.replaceChildren();
     if (works.length === 0) {
         container.append(makeElement("p", "portal-empty-state", emptyText));
         return;
     }
     for (const work of works) {
-        const button = makeElement("button", "staff-work-list-item");
-        button.type = "button";
+        const isLink = typeof hrefForWork === "function";
+        const button = makeElement(isLink ? "a" : "button", "staff-work-list-item");
+        if (isLink) {
+            button.href = hrefForWork(work);
+        } else {
+            button.type = "button";
+            button.setAttribute("aria-pressed", String(work.id === selectedId));
+        }
         button.classList.toggle("selected", work.id === selectedId);
-        button.setAttribute("aria-pressed", String(work.id === selectedId));
         const copy = makeElement("span", "staff-work-list-copy");
         const title = makeElement("strong", "", work.tipo_trabalho_nome || work.natureza || "Trabalho");
         const patient = makeElement("span", "", work.paciente_nome || "Paciente por identificar");
@@ -113,7 +117,9 @@ function renderWorkList(container, works, selectedId, onSelect, emptyText) {
         const arrow = makeElement("span", "staff-work-arrow", "›");
         arrow.setAttribute("aria-hidden", "true");
         button.append(copy, badge, arrow);
-        button.addEventListener("click", () => onSelect(work));
+        if (!isLink) {
+            button.addEventListener("click", () => onSelect(work));
+        }
         container.append(button);
     }
 }
@@ -397,27 +403,6 @@ async function selectActiveWork(work, updateList = true) {
     }
 }
 
-async function selectCompletedWork(work) {
-    selectedCompletedId = work.id;
-    renderWorkList(
-        completedList,
-        completedWorks,
-        selectedCompletedId,
-        selectCompletedWork,
-        "Ainda não existem trabalhos concluídos.",
-    );
-    completedDetail.replaceChildren(makeElement("p", "portal-empty-state", "A carregar detalhe do trabalho…"));
-    try {
-        const [detail, execution] = await Promise.all([
-            apiRequest(`/api/v1/trabalhos/${work.id}/`),
-            apiRequest(`/api/v1/trabalhos/${work.id}/execucao/`),
-        ]);
-        renderExecution(detail, execution, completedDetail, true);
-    } catch (error) {
-        completedDetail.replaceChildren(makeElement("p", "portal-notice-error", error.message || "Não foi possível carregar o histórico."));
-    }
-}
-
 async function selectNotesWork(work) {
     selectedNotesWorkId = work.id;
     renderWorkList(
@@ -463,7 +448,14 @@ async function loadPortal() {
         document.querySelector("#staff-visible-count").textContent =
             `${activeWorks.length} ${activeWorks.length === 1 ? "trabalho visível" : "trabalhos visíveis"}`;
         renderWorkList(activeList, activeWorks, selectedWorkId, selectActiveWork, "Não existem trabalhos operacionais.");
-        renderWorkList(completedList, completedWorks, selectedCompletedId, selectCompletedWork, "Ainda não existem trabalhos concluídos.");
+        renderWorkList(
+            completedList,
+            completedWorks,
+            null,
+            null,
+            "Ainda não existem trabalhos concluídos.",
+            (work) => `/trabalhos/${encodeURIComponent(work.id)}/`,
+        );
         renderWorkList(notesWorkList, activeWorks, selectedNotesWorkId, selectNotesWork, "Não existem trabalhos operacionais.");
 
         if (selectedWorkId && activeWorks.some((work) => work.id === selectedWorkId)) {
@@ -473,8 +465,8 @@ async function loadPortal() {
         } else {
             activeDetail.replaceChildren(makeElement("p", "portal-empty-state", "Não existem trabalhos operacionais."));
         }
-        if (selectedCompletedId && completedWorks.some((work) => work.id === selectedCompletedId)) {
-            await selectCompletedWork(completedWorks.find((work) => work.id === selectedCompletedId));
+        if (["available", "completed", "notes"].includes(requestedView)) {
+            showView(requestedView);
         }
         if (selectedNotesWorkId && activeWorks.some((work) => work.id === selectedNotesWorkId)) {
             await selectNotesWork(activeWorks.find((work) => work.id === selectedNotesWorkId));

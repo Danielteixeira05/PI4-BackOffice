@@ -67,6 +67,12 @@ class DashboardTests(TestCase):
         self.assertContains(collaborator_response, "/static/js/collaborator-portal.js")
         self.assertContains(collaborator_response, 'class="sidebar-brand-logo"')
         self.assertContains(collaborator_response, 'class="sidebar-role"')
+        self.assertContains(
+            collaborator_response,
+            'class="staff-workspace staff-completed-workspace"',
+        )
+        self.assertContains(collaborator_response, 'id="staff-completed-list"')
+        self.assertNotContains(collaborator_response, 'id="staff-completed-detail"')
         self.assertEqual(collaborator_response.content.count(b'class="nav-icon"'), 3)
         self.assertNotContains(collaborator_response, "ESTGV")
         self.assertNotContains(collaborator_response, "TECNOLOGIAS E DESIGN DE MULTIMÉDIA")
@@ -124,6 +130,8 @@ class DashboardTests(TestCase):
         response = self.client.get("/trabalhos/123/")
 
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "work-detail-route")
+        self.assertContains(response, 'id="work-detail-back"')
         self.assertContains(response, "Resumo do trabalho")
         self.assertContains(response, "/static/js/admin-work-detail.js")
         self.assertContains(response, "Execução")

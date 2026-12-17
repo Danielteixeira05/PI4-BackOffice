@@ -166,6 +166,38 @@ function renderWork(work) {
     loadingMessage.hidden = true;
 }
 
+function configureCollaboratorWorkNavigation() {
+    const navigation = document.querySelector(".sidebar-nav");
+    navigation.setAttribute("aria-label", "Navegação do colaborador");
+    navigation.replaceChildren();
+
+    const links = [
+        ["Trabalho disponível", "/colaborador/?view=available", "▱"],
+        ["Trabalhos realizados", "/colaborador/?view=completed", "✓"],
+        ["Notas da equipa", "/colaborador/?view=notes", "≡"],
+    ];
+
+    for (const [label, href, iconText] of links) {
+        const link = document.createElement("a");
+        link.className = "sidebar-link";
+        link.href = href;
+        if (href.endsWith("view=completed")) {
+            link.classList.add("active");
+            link.setAttribute("aria-current", "page");
+        }
+
+        const icon = document.createElement("span");
+        icon.className = "nav-icon collaborator-nav-icon";
+        icon.setAttribute("aria-hidden", "true");
+        icon.textContent = iconText;
+
+        const text = document.createElement("span");
+        text.textContent = label;
+        link.append(icon, text);
+        navigation.append(link);
+    }
+}
+
 function renderWorkItems(work) {
     const teeth = Array.isArray(work.dentes) ? work.dentes : [];
     const materials = Array.isArray(work.materiais) ? work.materiais : [];
@@ -1340,10 +1372,7 @@ async function handleWorkContentAction(event) {
 
 async function loadWork() {
     try {
-        const [user, work] = await Promise.all([
-            apiRequest("/api/v1/auth/me/"),
-            apiRequest(`/api/v1/trabalhos/${encodeURIComponent(workId)}/`),
-        ]);
+        const user = await apiRequest("/api/v1/auth/me/");
         if (!["administrador", "colaborador"].includes(user.perfil)) {
             clearSession();
             window.location.replace("/");
@@ -1352,7 +1381,19 @@ async function loadWork() {
 
         currentUser = user;
         configureStaffArea(user);
+        if (user.perfil === "colaborador") {
+            const backLink = document.querySelector("#work-detail-back");
+            backLink.href = "/colaborador/?view=completed";
+            backLink.querySelector("#work-detail-back-label").textContent =
+                "Voltar aos trabalhos realizados";
+            configureCollaboratorWorkNavigation();
+        }
+        document.body.classList.add("work-detail-role-ready");
         document.querySelector("#sidebar-email").textContent = user.email;
+
+        const work = await apiRequest(
+            `/api/v1/trabalhos/${encodeURIComponent(workId)}/`,
+        );
         renderWork(work);
         await loadExecution();
     } catch (error) {

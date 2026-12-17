@@ -712,6 +712,13 @@ html[data-theme="light"] body.admin-page {
     min-width: 0;
 }
 
+.collaborator-nav-icon {
+    display: grid;
+    place-items: center;
+    font-size: 1rem;
+    line-height: 1;
+}
+
 .sidebar-bottom {
     display: grid;
     flex: 0 0 auto;
@@ -5183,6 +5190,11 @@ body.role-portal-page .theme-toggle:hover {
     display: none !important;
 }
 
+.work-detail-route:not(.work-detail-role-ready) .sidebar,
+.work-detail-route:not(.work-detail-role-ready) .topbar {
+    visibility: hidden;
+}
+
 .work-content-empty {
     padding: 1rem 0;
     color: var(--muted);
@@ -5599,6 +5611,10 @@ a.portal-stat-banner:focus-visible {
     gap: 0.8rem;
 }
 
+.staff-workspace.staff-completed-workspace {
+    grid-template-columns: minmax(0, 1fr);
+}
+
 .staff-workspace[hidden],
 .staff-notes-view[hidden],
 .client-view[hidden] {
@@ -5659,6 +5675,7 @@ a.portal-stat-banner:focus-visible {
     color: var(--portal-text);
     cursor: pointer;
     text-align: left;
+    text-decoration: none;
 }
 
 .staff-work-list-item:last-child {

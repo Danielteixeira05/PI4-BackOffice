@@ -1,14 +1,16 @@
 {% extends "core/admin_base.html" %}
 {% load static %}
 
+{% block body_class %}admin-page work-detail-route{% endblock %}
 {% block title %}Ficha do trabalho | Laboratório{% endblock %}
 {% block breadcrumb_label %}Ficha do trabalho{% endblock %}
 
 {% block admin_content %}
 <section class="work-detail-page" id="work-detail" data-work-id="{{ work_id }}"
          aria-labelledby="work-detail-title">
-    <a class="work-detail-back" href="{% url 'core:work_list' %}">
-        <span aria-hidden="true">←</span> Voltar aos trabalhos
+    <a class="work-detail-back" id="work-detail-back" href="{% url 'core:work_list' %}">
+        <span aria-hidden="true">←</span>
+        <span id="work-detail-back-label">Voltar aos trabalhos</span>
     </a>
 
     <header class="work-detail-hero">
@@ -468,5 +470,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{% static 'js/admin-work-detail.js' %}?v=20261210-0002"></script>
+<script type="module" src="{% static 'js/admin-work-detail.js' %}?v=20261217-0002"></script>
 {% endblock %}
