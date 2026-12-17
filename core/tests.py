@@ -11,6 +11,7 @@ from django.core.management import call_command
 from django.core.files.storage import default_storage
 from django.db import connection
 from django.test import TestCase, TransactionTestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone as django_timezone
 from rest_framework.test import APIClient
 
@@ -1465,6 +1466,27 @@ class WorkAccessApiTests(TransactionTestCase):
             self.collaborator.pk,
         )
 
+    def test_staff_execution_can_skip_unused_activity_queries(self):
+        self.api.force_authenticate(user=self.collaborator)
+        url = f"/api/v1/trabalhos/{self.client_work.pk}/execucao/"
+
+        with CaptureQueriesContext(connection) as full_response_queries:
+            full_response = self.api.get(url)
+        with CaptureQueriesContext(connection) as lightweight_response_queries:
+            lightweight_response = self.api.get(f"{url}?include_activity=0")
+
+        self.assertEqual(full_response.status_code, 200)
+        self.assertEqual(lightweight_response.status_code, 200)
+        self.assertEqual(lightweight_response.data["atividade"], [])
+        self.assertEqual(
+            lightweight_response.data["etapas"],
+            full_response.data["etapas"],
+        )
+        self.assertLess(
+            len(lightweight_response_queries),
+            len(full_response_queries),
+        )
+
     def test_administrator_can_select_a_template_stage_and_assign_its_collaborator(self):
         template = self.create_template_stage("Acabamento", 1)
         url = f"/api/v1/trabalhos/{self.client_work.pk}/execucao/etapa/"
@@ -1620,6 +1642,93 @@ class WorkAccessApiTests(TransactionTestCase):
             RegistoEtapa.objects.get(etapa_trabalho=stage).colaborador_id,
             self.collaborator.pk,
         )
+
+    def test_collaborator_keeps_unmaterialized_template_stages_available(self):
+        templates = [
+            self.create_template_stage("Moldagem", 1),
+            self.create_template_stage("Acabamento", 2),
+            self.create_template_stage("Polimento", 3),
+        ]
+        self.api.force_authenticate(user=self.collaborator)
+        url = f"/api/v1/trabalhos/{self.client_work.pk}/execucao/etapa/"
+
+        assume_response = self.api.post(
+            url,
+            {"acao": "assumir", "template_etapa_id": templates[0].pk},
+            format="json",
+        )
+
+        self.assertEqual(assume_response.status_code, 200)
+        stages = {
+            stage.template_etapa_id: stage
+            for stage in EtapaTrabalho.objects.filter(trabalho=self.client_work)
+        }
+        self.assertEqual(set(stages), {template.pk for template in templates})
+        first_stage = stages[templates[0].pk]
+        next_stage = stages[templates[1].pk]
+        self.assertEqual(first_stage.estado, "em_progresso")
+        self.assertEqual(stages[templates[2].pk].estado, "pendente")
+
+        complete_response = self.api.post(
+            url,
+            {
+                "acao": "concluir",
+                "etapa_id": first_stage.pk,
+                "etapa_seguinte_id": next_stage.pk,
+            },
+            format="json",
+        )
+
+        self.assertEqual(complete_response.status_code, 200)
+        first_stage.refresh_from_db()
+        next_stage.refresh_from_db()
+        self.client_work.refresh_from_db()
+        self.assertEqual(first_stage.estado, "concluida")
+        self.assertEqual(next_stage.estado, "pendente")
+        self.assertEqual(self.client_work.estado, "em_progresso")
+
+        execution = self.api.get(
+            f"/api/v1/trabalhos/{self.client_work.pk}/execucao/?include_activity=0"
+        )
+        self.assertEqual(execution.status_code, 200)
+        self.assertEqual(len(execution.data["etapas_modelo_disponiveis"]), 0)
+        self.assertEqual(
+            sum(stage["estado"] == "pendente" for stage in execution.data["etapas"]),
+            2,
+        )
+
+        second_start_response = self.api.post(
+            url,
+            {"acao": "assumir", "etapa_id": next_stage.pk},
+            format="json",
+        )
+        self.assertEqual(second_start_response.status_code, 200)
+        third_stage = stages[templates[2].pk]
+        second_complete_response = self.api.post(
+            url,
+            {
+                "acao": "concluir",
+                "etapa_id": next_stage.pk,
+                "etapa_seguinte_id": third_stage.pk,
+            },
+            format="json",
+        )
+        self.assertEqual(second_complete_response.status_code, 200)
+
+        third_start_response = self.api.post(
+            url,
+            {"acao": "assumir", "etapa_id": third_stage.pk},
+            format="json",
+        )
+        self.assertEqual(third_start_response.status_code, 200)
+        final_complete_response = self.api.post(
+            url,
+            {"acao": "concluir", "etapa_id": third_stage.pk},
+            format="json",
+        )
+        self.assertEqual(final_complete_response.status_code, 200)
+        self.client_work.refresh_from_db()
+        self.assertEqual(self.client_work.estado, "concluido")
 
     def test_collaborator_cannot_access_closed_work_execution(self):
         self.api.force_authenticate(user=self.collaborator)

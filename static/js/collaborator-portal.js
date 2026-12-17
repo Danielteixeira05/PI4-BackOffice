@@ -204,19 +204,30 @@ function renderStageManagement(work, execution, readOnly) {
         const hasAvailableStages = stages.some(
             (item) => item.ativa && item.estado === "pendente",
         ) || availableTemplates.length > 0;
-        const button = makeElement(
-            "button",
-            "execution-stage-action is-primary",
-            "Escolher etapa",
-        );
-        button.type = "button";
-        button.disabled = !hasAvailableStages && !canManage;
-        button.addEventListener("click", () => openStageDialog("iniciar", work, execution));
-        heading.append(button);
+        if (hasAvailableStages || canManage) {
+            const button = makeElement(
+                "button",
+                "execution-stage-action is-primary",
+                "Escolher etapa",
+            );
+            button.type = "button";
+            button.addEventListener("click", () => openStageDialog("iniciar", work, execution));
+            heading.append(button);
+        }
         panel.append(heading);
         if (!hasAvailableStages && !canManage) {
+            const workIsClosed = ["Concluído", "Entregue"].includes(work.estado);
+            const workIsCancelled = work.estado === "Cancelado";
             panel.append(
-                makeElement("p", "execution-empty", "Não existem etapas disponíveis para iniciar."),
+                makeElement(
+                    "p",
+                    "execution-empty",
+                    workIsClosed
+                        ? "O trabalho está concluído e não tem etapas abertas."
+                        : workIsCancelled
+                            ? "O trabalho está cancelado e não tem etapas abertas."
+                            : "Não existem etapas abertas para assumir.",
+                ),
             );
         }
         return panel;
@@ -286,6 +297,14 @@ function renderStageManagement(work, execution, readOnly) {
         if (actions.childElementCount) {
             panel.append(actions);
         }
+    } else if (!readOnly && stage.ativa) {
+        panel.append(
+            makeElement(
+                "p",
+                "execution-empty",
+                `Etapa atribuída a ${stage.responsavel || "outro colaborador"}. Apenas o responsável pode atualizá-la.`,
+            ),
+        );
     }
     return panel;
 }
@@ -756,7 +775,7 @@ async function selectActiveWork(work, updateList = true) {
     try {
         const [detail, execution] = await Promise.all([
             apiRequest(`/api/v1/trabalhos/${work.id}/`),
-            apiRequest(`/api/v1/trabalhos/${work.id}/execucao/`),
+            apiRequest(`/api/v1/trabalhos/${work.id}/execucao/?include_activity=0`),
         ]);
         renderExecution(detail, execution, activeDetail);
         if (selectedNotesWorkId === work.id) {
@@ -785,11 +804,10 @@ async function selectNotesWork(work) {
     );
     notesDetail.replaceChildren(makeElement("p", "portal-empty-state", "A carregar notas…"));
     try {
-        const [detail, execution] = await Promise.all([
-            apiRequest(`/api/v1/trabalhos/${work.id}/`),
-            apiRequest(`/api/v1/trabalhos/${work.id}/execucao/`),
-        ]);
-        renderTeamNotes(detail, execution, notesDetail);
+        const execution = await apiRequest(
+            `/api/v1/trabalhos/${work.id}/execucao/?include_activity=0`,
+        );
+        renderTeamNotes(work, execution, notesDetail);
     } catch (error) {
         notesDetail.replaceChildren(makeElement("p", "portal-notice-error", error.message || "Não foi possível carregar as notas."));
     }

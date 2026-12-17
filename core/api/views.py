@@ -1587,15 +1587,23 @@ class TrabalhoExecucaoView(APIView):
             .select_related("enviado_por")
             .order_by("-enviado_em", "-pk")
         )
-        encomenda = Encomenda.objects.select_related(
-            "aceite_por",
-            "criada_por",
-        ).get(pk=trabalho.encomenda_id)
-        auditorias = list(
-            Auditoria.objects.filter(trabalho=trabalho)
-            .select_related("utilizador")
-            .order_by("data_hora", "pk")
-        )
+        atividade = []
+        if request.query_params.get("include_activity") != "0":
+            encomenda = Encomenda.objects.select_related(
+                "aceite_por",
+                "criada_por",
+            ).get(pk=trabalho.encomenda_id)
+            auditorias = list(
+                Auditoria.objects.filter(trabalho=trabalho)
+                .select_related("utilizador")
+                .order_by("data_hora", "pk")
+            )
+            atividade = self.serialize_activity(
+                encomenda,
+                auditorias,
+                notas,
+                ficheiros,
+            )
         return Response(
             {
                 "estado_trabalho": trabalho.estado,
@@ -1638,12 +1646,7 @@ class TrabalhoExecucaoView(APIView):
                     }
                     for registo in reversed(registos)
                 ],
-                "atividade": self.serialize_activity(
-                    encomenda,
-                    auditorias,
-                    notas,
-                    ficheiros,
-                ),
+                "atividade": atividade,
                 "notas": [
                     {
                         "id": nota.pk,
@@ -1916,6 +1919,36 @@ class TrabalhoExecucaoEtapaView(APIView):
             {"colaborador_id": collaborator.pk},
         )
 
+    def ensure_template_stages(self, work, stages, now):
+        used_template_ids = {
+            stage.template_etapa_id
+            for stage in stages
+            if stage.template_etapa_id is not None
+        }
+        next_order = max((stage.ordem for stage in stages), default=0)
+        templates = (
+            TemplateEtapa.objects.filter(
+                tipo_trabalho_id=work.tipo_trabalho_id,
+                ativa=True,
+            )
+            .exclude(pk__in=used_template_ids)
+            .order_by("ordem", "pk")
+        )
+        for template in templates:
+            next_order += 1
+            stages.append(
+                EtapaTrabalho.objects.create(
+                    trabalho=work,
+                    template_etapa=template,
+                    nome=template.nome_etapa,
+                    ordem=next_order,
+                    estado="pendente",
+                    ativa=True,
+                    criada_em=now,
+                    atualizada_em=now,
+                )
+            )
+
     def sync_work_state(self, work, stages, now, standby_justification=None):
         active_stages = [stage for stage in stages if stage.ativa]
         if any(stage.estado == "em_progresso" for stage in active_stages):
@@ -1981,6 +2014,7 @@ class TrabalhoExecucaoEtapaView(APIView):
                 .order_by("ordem", "pk")
             )
             now = timezone.now()
+            self.ensure_template_stages(work, stages, now)
             stage = None
             if action in ("atribuir", "assumir") and data.get("etapa_nome"):
                 if not user_has_permission(request.user, GERIR_TRABALHOS):

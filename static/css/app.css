@@ -2944,9 +2944,13 @@ a.metric-card[aria-disabled="true"] {
 }
 
 .execution-action-dialog button:disabled,
-.execution-stage-action:disabled,
 .execution-file-download:disabled {
     cursor: wait;
+    opacity: 0.6;
+}
+
+.execution-stage-action:disabled {
+    cursor: not-allowed;
     opacity: 0.6;
 }
 
