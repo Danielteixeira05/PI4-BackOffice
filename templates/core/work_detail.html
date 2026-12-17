@@ -314,32 +314,25 @@
         </p>
         <div class="work-detail-error" id="execution-error" role="alert" hidden></div>
 
-        <section class="panel execution-stage-banner" aria-labelledby="execution-stage-title">
-            <div>
-                <p class="eyebrow">EXECUÇÃO DE ETAPAS</p>
-                <h2 id="execution-stage-title">A carregar etapa…</h2>
-                <p id="execution-stage-caption">A carregar estado da execução…</p>
-            </div>
-            <span class="status-pill status-active" id="execution-stage-state">—</span>
-        </section>
-
-        <section class="panel execution-current-panel" aria-labelledby="execution-current-title">
+        <section class="panel execution-current-panel"
+                 id="execution-current-panel"
+                 aria-labelledby="execution-current-title">
             <div class="execution-current-heading">
-                <span class="execution-clock-icon" aria-hidden="true">◷</span>
+                <span class="execution-clock-icon" id="execution-current-icon"
+                      aria-hidden="true">◷</span>
                 <div>
-                    <p class="eyebrow" id="execution-current-eyebrow">ETAPA ATUAL</p>
+                    <p class="eyebrow" id="execution-current-eyebrow">ETAPA ATIVA</p>
                     <h2 id="execution-current-title">A carregar…</h2>
                     <p id="execution-current-caption">—</p>
                 </div>
+                <button class="execution-stage-action is-primary"
+                        id="execution-start-stage-button" type="button" hidden>
+                    Escolher etapa
+                </button>
             </div>
-            <div class="execution-start-controls" id="execution-start-controls" hidden>
-                <p id="execution-start-message"></p>
-                <button class="execution-stage-action is-primary" id="execution-start-stage-button"
-                        type="button">Selecionar etapa</button>
-            </div>
-            <ol class="execution-stage-list" id="execution-stage-list"></ol>
+            <div class="execution-actions" id="execution-active-actions" hidden></div>
             <p class="execution-empty" id="execution-no-stage" hidden>
-                Este trabalho ainda não tem etapas de execução configuradas.
+                Não existem etapas disponíveis para iniciar.
             </p>
             <p class="execution-action-status" id="execution-action-status"
                role="status" aria-live="polite"></p>
@@ -384,15 +377,20 @@
                 </label>
                 <div class="execution-dialog-fields" id="execution-next-fields" hidden>
                     <label class="execution-dialog-field">
-                        <span>Encaminhar para uma etapa (opcional)</span>
+                        <span>
+                            Próxima etapa
+                            <strong class="execution-required-indicator"
+                                    data-next-stage-required aria-hidden="true" hidden>*</strong>
+                        </span>
                         <select id="execution-next-stage">
-                            <option value="">Concluir sem encaminhar</option>
+                            <option value="">Selecionar próxima etapa</option>
                         </select>
                     </label>
-                    <label class="execution-dialog-field">
-                        <span>Colaborador responsável</span>
+                    <label class="execution-dialog-field"
+                           id="execution-next-collaborator-field">
+                        <span>Atribuir colaborador · opcional</span>
                         <select id="execution-next-collaborator" disabled>
-                            <option value="">Seleciona um colaborador</option>
+                            <option value="">Deixar por atribuir</option>
                         </select>
                     </label>
                 </div>
@@ -470,5 +468,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{% static 'js/admin-work-detail.js' %}?v=20261217-0002"></script>
+<script type="module" src="{% static 'js/admin-work-detail.js' %}?v=20261217-0005"></script>
 {% endblock %}

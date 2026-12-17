@@ -980,9 +980,17 @@ class EtapaExecucaoActionSerializer(serializers.Serializer):
             )
         next_stage = attrs.get("etapa_seguinte_id")
         next_collaborator = attrs.get("colaborador_seguinte_id")
-        if action == "concluir" and (next_stage is None) != (next_collaborator is None):
+        if (
+            action == "concluir"
+            and next_stage is None
+            and next_collaborator is not None
+        ):
             raise serializers.ValidationError(
-                "Para encaminhar a etapa seguinte, seleciona a etapa e o colaborador."
+                {
+                    "colaborador_seguinte_id": (
+                        "Seleciona uma etapa antes de atribuir o colaborador."
+                    )
+                }
             )
         if action != "concluir" and (
             next_stage is not None or next_collaborator is not None

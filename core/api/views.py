@@ -2159,9 +2159,10 @@ class TrabalhoExecucaoEtapaView(APIView):
                         raise ValidationError(
                             {"etapa_seguinte_id": "Seleciona outra etapa em aberto."}
                         )
-                    next_collaborator = self.get_collaborator(
-                        data["colaborador_seguinte_id"]
-                    )
+                    if data.get("colaborador_seguinte_id") is not None:
+                        next_collaborator = self.get_collaborator(
+                            data["colaborador_seguinte_id"]
+                        )
 
                 if active_record is not None:
                     active_record.resultado = "concluido"
@@ -2170,7 +2171,7 @@ class TrabalhoExecucaoEtapaView(APIView):
                 stage.estado = "concluida"
                 stage.atualizada_em = now
                 stage.save(update_fields=("estado", "atualizada_em"))
-                if next_stage is not None:
+                if next_stage is not None and next_collaborator is not None:
                     self.assign_stage(
                         work,
                         next_stage,

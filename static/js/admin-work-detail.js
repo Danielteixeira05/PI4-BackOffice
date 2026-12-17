@@ -304,64 +304,121 @@ function createOdontogramTooth(number, selected) {
 }
 
 function renderExecutionStage(stage, stages, availableTemplates) {
-    const stageState = document.querySelector("#execution-stage-state");
+    const panel = document.querySelector("#execution-current-panel");
+    const icon = document.querySelector("#execution-current-icon");
+    const eyebrow = document.querySelector("#execution-current-eyebrow");
     const currentStageTitle = document.querySelector("#execution-current-title");
     const currentStageCaption = document.querySelector("#execution-current-caption");
     const noStageMessage = document.querySelector("#execution-no-stage");
-    const startControls = document.querySelector("#execution-start-controls");
     const startButton = document.querySelector("#execution-start-stage-button");
-    const startMessage = document.querySelector("#execution-start-message");
+    const actionList = document.querySelector("#execution-active-actions");
+    const canManageWorks = hasCapability(currentUser, "gerir_trabalhos");
+    actionList.replaceChildren();
 
     if (!stage) {
         const hasOpenStages = stages.some((item) => item.ativa && item.estado === "pendente");
         const hasAvailableStages = hasOpenStages || availableTemplates.length > 0;
-        const canCreateStage = hasCapability(currentUser, "gerir_trabalhos");
-        startControls.hidden = false;
+        const canCreateStage = canManageWorks;
+        panel.classList.add("is-empty");
+        panel.classList.remove("is-active");
+        icon.textContent = "+";
+        eyebrow.hidden = true;
+        startButton.hidden = false;
         startButton.disabled = !hasAvailableStages && !canCreateStage;
-        startMessage.textContent = hasAvailableStages
-            ? "Escolhe uma etapa para iniciar."
-            : canCreateStage
-                ? "Cria uma etapa específica para este trabalho."
-                : "Não há etapas disponíveis. Configura etapas para este tipo de trabalho.";
-        setText("#execution-stage-title", "Sem etapa em execução");
-        setText(
-            "#execution-stage-caption",
-            hasAvailableStages
-                ? "Seleciona uma etapa disponível para começar."
-                : canCreateStage
-                    ? "Seleciona uma etapa configurada ou cria uma etapa exclusiva para este trabalho."
-                    : "Não existe uma etapa ativa neste trabalho.",
-        );
-        stageState.className = "status-pill status-waiting";
-        stageState.textContent = hasAvailableStages || canCreateStage ? "Por iniciar" : "Sem etapa";
-        setText("#execution-current-eyebrow", "EXECUÇÃO DE ETAPAS");
-        currentStageTitle.textContent = hasAvailableStages || canCreateStage
-            ? "Etapas disponíveis"
-            : "Sem etapa atual";
-        currentStageCaption.textContent = hasAvailableStages
-            ? "Assume ou atribui uma etapa para começar."
-            : canCreateStage
-                ? "Podes criar uma etapa específica para este trabalho."
-                : stages.length
-                    ? "Todas as etapas estão concluídas ou desativadas."
-                    : "Não existem etapas de execução configuradas.";
-        noStageMessage.hidden = canCreateStage
-            || stages.length > 0
-            || availableTemplates.length > 0;
+        currentStageTitle.textContent = "Nenhuma etapa ativa";
+        currentStageCaption.textContent = "Qualquer etapa pode ser escolhida a seguir.";
+        noStageMessage.hidden = hasAvailableStages || canCreateStage;
+        actionList.hidden = true;
         return;
     }
 
-    startControls.hidden = true;
-    setText("#execution-stage-title", stage.nome);
-    setText(
-        "#execution-stage-caption",
-        stage.responsavel ? `Em execução por ${stage.responsavel}` : "Sem colaborador associado",
-    );
-    stageState.className = `status-pill ${statusTone(stage.estado)}`;
-    stageState.textContent = stage.estado || "Sem estado";
+    panel.classList.add("is-active");
+    panel.classList.remove("is-empty");
+    icon.textContent = "◷";
+    eyebrow.hidden = false;
+    eyebrow.textContent = "ÚNICA ETAPA ATIVA";
+    startButton.hidden = true;
     currentStageTitle.textContent = stage.nome;
     currentStageCaption.textContent = stage.responsavel || "Sem colaborador associado";
     noStageMessage.hidden = true;
+
+    const isOwner = currentUser.perfil === "colaborador"
+        && String(stage.responsavel_id) === String(currentUser.id);
+    if (!stage.ativa || (!canManageWorks && !isOwner)) {
+        actionList.hidden = true;
+        return;
+    }
+
+    if (stage.estado === "em_progresso") {
+        actionList.append(
+            createExecutionAction(
+                "Concluir etapa",
+                "Deixar o trabalho em aberto",
+                "concluir",
+                stage,
+                "complete",
+                "✓",
+            ),
+            createExecutionAction(
+                "Cancelar etapa",
+                "Libertar sem concluir",
+                "cancelar",
+                stage,
+                "cancel",
+                "+",
+            ),
+            createExecutionAction(
+                "Standby",
+                "Suspender com justificação",
+                "standby",
+                stage,
+                "standby",
+                "◷",
+            ),
+        );
+    } else if (stage.estado === "standby") {
+        actionList.append(
+            createExecutionAction(
+                "Retomar etapa",
+                "Continuar a execução",
+                "retomar",
+                stage,
+                "complete",
+                "▶",
+            ),
+            createExecutionAction(
+                "Cancelar etapa",
+                "Libertar sem concluir",
+                "cancelar",
+                stage,
+                "cancel",
+                "+",
+            ),
+        );
+    }
+    actionList.hidden = actionList.childElementCount === 0;
+}
+
+function createExecutionAction(label, description, action, stage, tone, iconText) {
+    const button = document.createElement("button");
+    button.className = `execution-action execution-action-${tone}`;
+    button.type = "button";
+    button.dataset.stageAction = action;
+    button.dataset.stageId = String(stage.id);
+
+    const icon = document.createElement("span");
+    icon.className = "execution-action-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = iconText;
+
+    const copy = document.createElement("span");
+    const title = document.createElement("strong");
+    title.textContent = label;
+    const detail = document.createElement("small");
+    detail.textContent = description;
+    copy.append(title, detail);
+    button.append(icon, copy);
+    return button;
 }
 
 function stageOverviewState(state) {
@@ -407,101 +464,6 @@ function renderWorkStages(stages) {
         item.append(marker, details);
         list.append(item);
     });
-}
-
-function stageStateLabel(state) {
-    return {
-        pendente: "Por iniciar",
-        em_progresso: "Em execução",
-        standby: "Standby",
-        concluida: "Concluída",
-        ignorada: "Ignorada",
-    }[state] || state || "Sem estado";
-}
-
-function createStageAction(label, action, stageId, className = "") {
-    const button = document.createElement("button");
-    button.className = `execution-stage-action ${className}`.trim();
-    button.type = "button";
-    button.dataset.stageAction = action;
-    button.dataset.stageId = String(stageId);
-    button.textContent = label;
-    return button;
-}
-
-function renderExecutionStages(stages, collaborators, hasActiveStage) {
-    const list = document.querySelector("#execution-stage-list");
-    list.replaceChildren();
-
-    for (const stage of stages) {
-        const item = document.createElement("li");
-        item.className = "execution-stage-item";
-
-        const heading = document.createElement("div");
-        heading.className = "execution-stage-item-heading";
-        const name = document.createElement("strong");
-        name.textContent = stage.nome;
-        const badge = document.createElement("span");
-        badge.className = `status-pill ${statusTone(stageStateLabel(stage.estado))}`;
-        badge.textContent = stageStateLabel(stage.estado);
-        heading.append(name, badge);
-
-        const details = document.createElement("p");
-        details.className = "execution-stage-item-details";
-        details.textContent = stage.responsavel
-            ? `Responsável: ${stage.responsavel}`
-            : stage.ativa ? "Sem responsável atribuído" : "Etapa desativada";
-
-        const controls = document.createElement("div");
-        controls.className = "execution-stage-item-controls";
-        const canManageWorks = hasCapability(currentUser, "gerir_trabalhos");
-        const isOwner = currentUser.perfil === "colaborador"
-            && String(stage.responsavel_id) === String(currentUser.id);
-
-        if (!hasActiveStage && stage.ativa && stage.estado === "pendente") {
-            if (canManageWorks) {
-                const select = document.createElement("select");
-                select.className = "execution-stage-assignee";
-                select.id = `execution-assignee-${stage.id}`;
-                const placeholder = document.createElement("option");
-                placeholder.value = "";
-                placeholder.textContent = "Seleciona colaborador";
-                select.append(placeholder);
-                for (const collaborator of collaborators) {
-                    const option = document.createElement("option");
-                    option.value = String(collaborator.id);
-                    option.textContent = collaborator.nome;
-                    select.append(option);
-                }
-                controls.append(
-                    select,
-                    createStageAction("Atribuir", "atribuir", stage.id),
-                );
-            } else {
-                controls.append(createStageAction("Assumir etapa", "assumir", stage.id));
-            }
-        } else if (
-            stage.ativa
-            && ["em_progresso", "standby"].includes(stage.estado)
-            && (canManageWorks || isOwner)
-        ) {
-            if (stage.estado === "standby") {
-                controls.append(createStageAction("Retomar", "retomar", stage.id));
-            } else {
-                controls.append(
-                    createStageAction("Concluir etapa", "concluir", stage.id, "is-primary"),
-                    createStageAction("Standby", "standby", stage.id),
-                );
-            }
-            controls.append(createStageAction("Reabrir etapa", "cancelar", stage.id, "is-danger"));
-        }
-
-        item.append(heading, details);
-        if (controls.childElementCount) {
-            item.append(controls);
-        }
-        list.append(item);
-    }
 }
 
 function updateWorkCompletionControl(stages) {
@@ -828,7 +790,6 @@ async function loadExecution() {
             ? execution.etapas_modelo_disponiveis
             : [];
         renderExecutionStage(execution.etapa_atual, stages, availableTemplates);
-        renderExecutionStages(stages, execution.colaboradores || [], Boolean(execution.etapa_atual));
         updateWorkCompletionControl(stages);
         renderWorkStages(stages);
         renderExecutionHistory(execution.historico);
@@ -863,7 +824,11 @@ function openExecutionDialog(action, stage) {
     const startCollaborator = document.querySelector("#execution-start-collaborator");
     const nextFields = document.querySelector("#execution-next-fields");
     const nextStage = document.querySelector("#execution-next-stage");
+    const nextCollaboratorField = document.querySelector(
+        "#execution-next-collaborator-field",
+    );
     const nextCollaborator = document.querySelector("#execution-next-collaborator");
+    const nextStageRequired = document.querySelector("[data-next-stage-required]");
     const submit = document.querySelector("#execution-dialog-submit");
     const error = document.querySelector("#execution-dialog-error");
 
@@ -873,8 +838,11 @@ function openExecutionDialog(action, stage) {
     startFields.hidden = action !== "iniciar";
     justificationField.hidden = action !== "standby";
     nextFields.hidden = action !== "concluir";
+    nextStage.required = false;
+    nextStageRequired.hidden = true;
+    nextCollaboratorField.hidden = true;
     document.querySelector("#execution-justification").value = "";
-    eyebrow.hidden = action !== "iniciar";
+    eyebrow.hidden = !["iniciar", "concluir"].includes(action);
 
     if (action === "iniciar") {
         eyebrow.textContent = "NOVA ETAPA";
@@ -935,15 +903,13 @@ function openExecutionDialog(action, stage) {
         description.textContent = `Indica porque "${stage.nome}" vai ficar suspensa.`;
         submit.textContent = "Guardar standby";
     } else if (action === "concluir") {
-        title.textContent = "Concluir etapa";
-        description.textContent = `Confirma a conclusão de "${stage.nome}". Podes encaminhar outra etapa agora.`;
-        submit.textContent = "Concluir etapa";
+        eyebrow.textContent = "ETAPA CONCLUÍDA";
+        title.textContent = "Indicar próxima etapa";
+        description.textContent =
+            "Define o próximo passo e atribui um colaborador apenas se necessário.";
 
         nextStage.replaceChildren();
-        const noNextStage = document.createElement("option");
-        noNextStage.value = "";
-        noNextStage.textContent = "Concluir sem encaminhar";
-        nextStage.append(noNextStage);
+        const nextStages = [];
         for (const candidate of executionData.etapas) {
             if (
                 candidate.id === stage.id
@@ -952,16 +918,29 @@ function openExecutionDialog(action, stage) {
             ) {
                 continue;
             }
+            nextStages.push(candidate);
             const option = document.createElement("option");
             option.value = String(candidate.id);
             option.textContent = candidate.nome;
             nextStage.append(option);
         }
+        const stagePlaceholder = document.createElement("option");
+        stagePlaceholder.value = "";
+        stagePlaceholder.textContent = nextStages.length
+            ? "Selecionar próxima etapa"
+            : "Sem outra etapa disponível";
+        nextStage.prepend(stagePlaceholder);
+        nextStage.required = nextStages.length > 0;
+        nextStageRequired.hidden = nextStages.length === 0;
+        nextCollaboratorField.hidden = nextStages.length === 0;
+        submit.textContent = nextStages.length
+            ? "Concluir e encaminhar"
+            : "Concluir etapa";
 
         nextCollaborator.replaceChildren();
         const noCollaborator = document.createElement("option");
         noCollaborator.value = "";
-        noCollaborator.textContent = "Seleciona um colaborador";
+        noCollaborator.textContent = "Deixar por atribuir";
         nextCollaborator.append(noCollaborator);
         for (const collaborator of executionData.colaboradores || []) {
             const option = document.createElement("option");
@@ -969,7 +948,7 @@ function openExecutionDialog(action, stage) {
             option.textContent = collaborator.nome;
             nextCollaborator.append(option);
         }
-        nextCollaborator.disabled = true;
+        nextCollaborator.disabled = false;
         nextCollaborator.value = "";
     } else {
         title.textContent = "Reabrir etapa";
@@ -1012,22 +991,16 @@ async function handleStageAction(event) {
     const stage = executionData.etapas.find((item) => String(item.id) === stageId);
     const action = button.dataset.stageAction;
 
-    if (action === "atribuir") {
-        const select = document.getElementById(`execution-assignee-${stageId}`);
-        if (!select.value) {
-            document.querySelector("#execution-action-status").textContent =
-                "Seleciona um colaborador antes de atribuir a etapa.";
-            return;
-        }
+    if (action === "cancelar") {
         button.disabled = true;
         try {
-            await submitStageAction(action, stageId, { colaborador_id: Number(select.value) });
+            await submitStageAction(action, stageId);
         } catch {
             button.disabled = false;
         }
         return;
     }
-    if (["concluir", "standby", "cancelar"].includes(action)) {
+    if (["concluir", "standby"].includes(action)) {
         openExecutionDialog(action, stage);
         return;
     }
@@ -1099,14 +1072,17 @@ async function submitExecutionDialog(event) {
     } else if (action === "concluir") {
         const nextStageId = document.querySelector("#execution-next-stage").value;
         const nextCollaboratorId = document.querySelector("#execution-next-collaborator").value;
-        if (nextStageId && !nextCollaboratorId) {
-            error.textContent = "Seleciona o colaborador da etapa seguinte.";
+        const nextStage = document.querySelector("#execution-next-stage");
+        if (nextStage.required && !nextStageId) {
+            error.textContent = "Seleciona a próxima etapa.";
             error.hidden = false;
             return;
         }
         if (nextStageId) {
             extra.etapa_seguinte_id = Number(nextStageId);
-            extra.colaborador_seguinte_id = Number(nextCollaboratorId);
+            if (nextCollaboratorId) {
+                extra.colaborador_seguinte_id = Number(nextCollaboratorId);
+            }
         }
     }
 
@@ -1419,7 +1395,7 @@ document.querySelector("#work-content-file-button").addEventListener("click", ()
 });
 document.querySelector("#work-content-file-input").addEventListener("change", updateSelectedFiles);
 document.querySelector("#work-content-upload-button").addEventListener("click", uploadWorkContentFiles);
-document.querySelector("#execution-stage-list").addEventListener("click", handleStageAction);
+document.querySelector("#execution-active-actions").addEventListener("click", handleStageAction);
 document.querySelector("#execution-complete-work-button").addEventListener(
     "click",
     finalizeWork,
@@ -1436,10 +1412,8 @@ document.querySelector("#execution-dialog-cancel").addEventListener("click", () 
     document.querySelector("#execution-action-dialog").close();
 });
 document.querySelector("#execution-next-stage").addEventListener("change", (event) => {
-    const collaborator = document.querySelector("#execution-next-collaborator");
-    collaborator.disabled = !event.currentTarget.value;
     if (!event.currentTarget.value) {
-        collaborator.value = "";
+        document.querySelector("#execution-next-collaborator").value = "";
     }
 });
 document.querySelector("#execution-photo-button").addEventListener("click", () => {

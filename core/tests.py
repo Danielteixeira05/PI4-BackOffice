@@ -73,6 +73,7 @@ class DashboardTests(TestCase):
         )
         self.assertContains(collaborator_response, 'id="staff-completed-list"')
         self.assertNotContains(collaborator_response, 'id="staff-completed-detail"')
+        self.assertContains(collaborator_response, 'id="staff-stage-form"')
         self.assertEqual(collaborator_response.content.count(b'class="nav-icon"'), 3)
         self.assertNotContains(collaborator_response, "ESTGV")
         self.assertNotContains(collaborator_response, "TECNOLOGIAS E DESIGN DE MULTIMÉDIA")
@@ -137,7 +138,11 @@ class DashboardTests(TestCase):
         self.assertContains(response, "Execução")
         self.assertContains(response, 'id="work-tab-data"')
         self.assertContains(response, 'aria-controls="work-panel-data"')
+        self.assertContains(response, 'id="execution-current-panel"')
+        self.assertContains(response, 'id="execution-active-actions"')
         self.assertContains(response, 'id="execution-complete-work-button"')
+        self.assertContains(response, "Próxima etapa")
+        self.assertContains(response, "Atribuir colaborador")
         self.assertContains(response, 'id="work-tab-items"')
         self.assertContains(response, 'id="work-panel-items"')
         self.assertContains(response, 'id="work-items-list"')
@@ -1684,6 +1689,56 @@ class WorkAccessApiTests(TransactionTestCase):
             ["encaminhado"],
         )
 
+    def test_next_stage_can_be_selected_without_assigning_a_collaborator(self):
+        first_template = self.create_template_stage("Moldagem", 1)
+        next_template = self.create_template_stage("Acabamento", 2)
+        first_stage = self.create_work_stage(
+            self.client_work,
+            first_template,
+            "Moldagem",
+            1,
+            state="pendente",
+        )
+        next_stage = self.create_work_stage(
+            self.client_work,
+            next_template,
+            "Acabamento",
+            2,
+            state="pendente",
+        )
+        self.api.force_authenticate(user=self.collaborator)
+        url = f"/api/v1/trabalhos/{self.client_work.pk}/execucao/etapa/"
+        self.assertEqual(
+            self.api.post(
+                url,
+                {"acao": "assumir", "etapa_id": first_stage.pk},
+                format="json",
+            ).status_code,
+            200,
+        )
+
+        response = self.api.post(
+            url,
+            {
+                "acao": "concluir",
+                "etapa_id": first_stage.pk,
+                "etapa_seguinte_id": next_stage.pk,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        first_stage.refresh_from_db()
+        next_stage.refresh_from_db()
+        self.assertEqual(first_stage.estado, "concluida")
+        self.assertEqual(next_stage.estado, "pendente")
+        execution = self.api.get(
+            f"/api/v1/trabalhos/{self.client_work.pk}/execucao/"
+        )
+        self.assertEqual(execution.status_code, 200)
+        self.assertIsNone(execution.data["etapa_atual"])
+        self.assertIsNone(execution.data["etapas"][1]["responsavel_id"])
+
     def test_completing_billing_stage_keeps_work_open_until_admin_finalizes(self):
         billing_template = self.create_template_stage("Faturação", 1)
         billing_stage = self.create_work_stage(
@@ -1821,6 +1876,7 @@ class WorkAccessApiTests(TransactionTestCase):
         execution_response = self.api.get(
             f"/api/v1/trabalhos/{self.client_work.pk}/execucao/"
         )
+        self.assertIsNone(execution_response.data["etapa_atual"])
         self.assertIsNone(execution_response.data["etapas"][0]["responsavel_id"])
 
     def test_only_assigned_collaborator_can_update_stage(self):

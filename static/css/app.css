@@ -2601,7 +2601,6 @@ a.metric-card[aria-disabled="true"] {
     gap: 0.8rem;
 }
 
-.execution-stage-banner,
 .execution-current-panel,
 .execution-tool-panel,
 .execution-history-panel {
@@ -2612,19 +2611,17 @@ a.metric-card[aria-disabled="true"] {
     background: var(--panel);
 }
 
-.execution-stage-banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1.25rem;
-    padding: 1.25rem;
+.execution-current-panel {
+    display: grid;
+    gap: 0.9rem;
+    padding: 1rem;
 }
 
-.execution-stage-banner .eyebrow {
-    margin-bottom: 0.5rem;
+.execution-current-panel.is-empty {
+    border-color: rgb(211 177 91 / 38%);
+    background: rgb(211 177 91 / 4%);
 }
 
-.execution-stage-banner h2,
 .execution-current-heading h2 {
     margin: 0;
     color: var(--text);
@@ -2632,26 +2629,22 @@ a.metric-card[aria-disabled="true"] {
     font-weight: 600;
 }
 
-.execution-stage-banner > div > p:last-child,
 .execution-current-heading > div > p:last-child {
     margin: 0.3rem 0 0;
     color: var(--muted);
     font-size: 0.68rem;
 }
 
-.execution-stage-banner .status-pill {
-    flex: 0 0 auto;
-}
-
-.execution-current-panel {
-    padding: 1rem;
-}
-
 .execution-current-heading {
     display: flex;
     align-items: center;
     gap: 0.8rem;
-    margin-bottom: 0.9rem;
+    min-width: 0;
+}
+
+.execution-current-heading > div {
+    min-width: 0;
+    flex: 1 1 auto;
 }
 
 .execution-current-heading .eyebrow {
@@ -2659,34 +2652,33 @@ a.metric-card[aria-disabled="true"] {
     color: var(--green);
 }
 
+.execution-current-panel.is-empty .execution-clock-icon {
+    border-color: rgb(211 177 91 / 48%);
+    color: var(--gold);
+}
+
+.execution-current-heading #execution-start-stage-button,
+.execution-current-heading .execution-stage-action.is-primary {
+    flex: 0 0 auto;
+    margin-left: auto;
+    padding: 0.65rem 1rem;
+    border-color: var(--gold);
+    background: var(--gold);
+    color: #141414;
+    font-weight: 700;
+}
+
+.execution-current-heading #execution-start-stage-button:hover:not(:disabled),
+.execution-current-heading .execution-stage-action.is-primary:hover:not(:disabled) {
+    background: var(--gold-bright);
+}
+
 .execution-current-heading h2 {
     font-size: 0.98rem;
 }
 
-.execution-start-controls {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 0.8rem;
-    padding: 0.7rem;
-    border: 1px solid var(--line);
-    border-radius: 0.4rem;
-    background: var(--panel-raised);
-}
-
-.execution-start-controls[hidden] {
+.execution-actions[hidden] {
     display: none;
-}
-
-.selected-collaborator-card[hidden] {
-    display: none;
-}
-
-.execution-start-controls p {
-    margin: 0;
-    color: var(--muted);
-    font-size: 0.65rem;
 }
 
 .execution-clock-icon {
@@ -2719,7 +2711,16 @@ a.metric-card[aria-disabled="true"] {
     border-radius: 0.4rem;
     background: var(--field);
     color: var(--text-soft);
+    font: inherit;
     text-align: left;
+}
+
+.execution-action {
+    cursor: pointer;
+}
+
+.execution-action:hover {
+    border-color: var(--gold);
 }
 
 .execution-action:disabled,
@@ -2765,6 +2766,9 @@ a.metric-card[aria-disabled="true"] {
 
 .execution-action-cancel {
     color: var(--red);
+}
+
+.execution-action-cancel .execution-action-icon {
     font-size: 1.25rem;
 }
 
@@ -2776,48 +2780,6 @@ a.metric-card[aria-disabled="true"] {
     margin: 0.8rem 0 0;
     color: var(--muted);
     font-size: 0.7rem;
-}
-
-.execution-stage-list {
-    display: grid;
-    gap: 0.45rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.execution-stage-item {
-    display: grid;
-    gap: 0.55rem;
-    padding: 0.7rem;
-    border: 1px solid var(--line);
-    border-radius: 0.4rem;
-    background: var(--panel-raised);
-}
-
-.execution-stage-item-heading,
-.execution-stage-item-controls {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-}
-
-.execution-stage-item-heading strong {
-    color: var(--text);
-    font-size: 0.72rem;
-    font-weight: 600;
-}
-
-.execution-stage-item-details {
-    margin: 0;
-    color: var(--muted);
-    font-size: 0.62rem;
-}
-
-.execution-stage-item-controls {
-    justify-content: flex-start;
-    flex-wrap: wrap;
 }
 
 .execution-work-completion {
@@ -2839,7 +2801,6 @@ a.metric-card[aria-disabled="true"] {
     font-size: 0.65rem;
 }
 
-.execution-stage-assignee,
 .execution-dialog-field select,
 .execution-dialog-field input,
 .execution-dialog-field textarea {
@@ -2922,6 +2883,22 @@ a.metric-card[aria-disabled="true"] {
 .execution-dialog-field {
     display: grid;
     gap: 0.45rem;
+}
+
+.execution-dialog-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#execution-start-custom-name-field {
+    grid-column: 1 / -1;
+}
+
+.execution-dialog-field.is-full-width {
+    grid-column: 1 / -1;
+}
+
+.execution-required-indicator {
+    color: var(--red);
 }
 
 .execution-dialog-fields[hidden],
@@ -4660,9 +4637,16 @@ body.role-portal-page .theme-toggle:hover {
         grid-template-columns: 1fr;
     }
 
-    .execution-stage-banner {
-        align-items: flex-start;
-        flex-direction: column;
+    .execution-dialog-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .execution-current-heading {
+        flex-wrap: wrap;
+    }
+
+    .execution-current-heading #execution-start-stage-button {
+        margin-left: auto;
     }
 
     .work-summary-grid {
@@ -5002,13 +4986,8 @@ body.role-portal-page .theme-toggle:hover {
         grid-template-columns: 1fr;
     }
 
-    .execution-stage-item-heading,
     .execution-files-list li {
         align-items: flex-start;
-    }
-
-    .execution-stage-item-heading {
-        flex-direction: column;
     }
 
     .work-item-row {

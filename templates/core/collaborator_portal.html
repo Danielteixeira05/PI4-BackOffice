@@ -111,11 +111,73 @@
                     <div class="portal-empty-state">Seleciona um trabalho para consultar as notas internas.</div>
                 </article>
             </section>
+
+            <dialog class="execution-action-dialog" id="staff-stage-dialog"
+                    aria-labelledby="staff-stage-dialog-title">
+                <form id="staff-stage-form">
+                    <p class="eyebrow" id="staff-stage-dialog-eyebrow" hidden></p>
+                    <h2 id="staff-stage-dialog-title">Atualizar etapa</h2>
+                    <p id="staff-stage-dialog-description"></p>
+                    <div class="execution-dialog-fields" id="staff-stage-start-fields" hidden>
+                        <label class="execution-dialog-field">
+                            <span>Etapa a executar</span>
+                            <select id="staff-stage-start-select">
+                                <option value="">Seleciona uma etapa</option>
+                            </select>
+                        </label>
+                        <label class="execution-dialog-field is-full-width"
+                               id="staff-stage-custom-name-field" hidden>
+                            <span>Nome da etapa específica</span>
+                            <input id="staff-stage-custom-name" type="text" maxlength="150"
+                                   autocomplete="off" placeholder="Ex.: Acabamento personalizado">
+                        </label>
+                        <label class="execution-dialog-field"
+                               id="staff-stage-start-collaborator-field">
+                            <span>Responsável pela etapa</span>
+                            <select id="staff-stage-start-collaborator">
+                                <option value="">Seleciona um colaborador</option>
+                            </select>
+                        </label>
+                    </div>
+                    <label class="execution-dialog-field" id="staff-stage-justification-field" hidden>
+                        <span>Justificação do standby</span>
+                        <textarea id="staff-stage-justification" maxlength="2000"
+                                  placeholder="Indica o motivo da suspensão"></textarea>
+                    </label>
+                    <div class="execution-dialog-fields" id="staff-stage-next-fields" hidden>
+                        <label class="execution-dialog-field">
+                            <span>
+                                Próxima etapa
+                                <strong class="execution-required-indicator"
+                                        data-staff-next-required aria-hidden="true" hidden>*</strong>
+                            </span>
+                            <select id="staff-stage-next-select">
+                                <option value="">Selecionar próxima etapa</option>
+                            </select>
+                        </label>
+                        <label class="execution-dialog-field"
+                               id="staff-stage-next-collaborator-field">
+                            <span>Atribuir colaborador · opcional</span>
+                            <select id="staff-stage-next-collaborator" disabled>
+                                <option value="">Deixar por atribuir</option>
+                            </select>
+                        </label>
+                    </div>
+                    <p class="execution-dialog-error" id="staff-stage-dialog-error"
+                       role="alert" hidden></p>
+                    <div class="execution-dialog-actions">
+                        <button class="button-secondary" id="staff-stage-dialog-cancel"
+                                type="button">Cancelar</button>
+                        <button class="button-primary" id="staff-stage-dialog-submit"
+                                type="submit">Confirmar</button>
+                    </div>
+                </form>
+            </dialog>
         </div>
     </main>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{% static 'js/collaborator-portal.js' %}?v=20261217-0001"></script>
+<script type="module" src="{% static 'js/collaborator-portal.js' %}?v=20261217-0002"></script>
 {% endblock %}
