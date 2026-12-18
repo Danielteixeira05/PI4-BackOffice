@@ -20,11 +20,12 @@
                 <p class="page-subtitle">Centralize as contas com acesso total e delegue apenas as capacidades necessárias a cada colaborador.</p>
             </div>
         </div>
-        <button class="btn btn-gold access-create-admin" id="create-admin-button" type="button">
+        <button class="btn btn-gold access-create-admin" id="create-admin-button"
+                data-admin-only type="button">
             <span aria-hidden="true">+</span> Criar administrador
         </button>
         <div class="access-summary" aria-label="Resumo de acessos">
-            <article class="access-summary-card">
+            <article class="access-summary-card" data-admin-only>
                 <span class="access-summary-icon" aria-hidden="true">✦</span>
                 <p><strong id="admin-total">—</strong><small>Administradores</small></p>
             </article>
@@ -39,7 +40,7 @@
         </div>
     </header>
 
-    <section class="access-section" aria-labelledby="admin-access-heading">
+    <section class="access-section" aria-labelledby="admin-access-heading" data-admin-only>
         <div class="access-section-label">
             <span>01</span>
             <div>
@@ -144,5 +145,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{% static 'js/admin-permissions.js' %}?v=20261210-0003"></script>
+<script type="module" src="{% static 'js/admin-permissions.js' %}?v=20261218-0003"></script>
 {% endblock %}

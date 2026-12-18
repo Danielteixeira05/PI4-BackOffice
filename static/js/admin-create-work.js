@@ -21,6 +21,14 @@ const maximumFiles = 5;
 const maximumFileSize = 25 * 1024 * 1024;
 const maximumTotalFileSize = 50 * 1024 * 1024;
 
+function navigateToWorkList() {
+    if (typeof window.navigateCollaboratorPage === "function") {
+        window.navigateCollaboratorPage("/trabalhos/");
+    } else {
+        window.location.assign("/trabalhos/");
+    }
+}
+
 function getLocalDateValue(date) {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -40,7 +48,7 @@ document.querySelector("#logout-button").addEventListener("click", () => {
 });
 
 document.querySelector("#cancel-create").addEventListener("click", () => {
-    window.location.assign("/trabalhos/");
+    navigateToWorkList();
 });
 
 const defaultDeadline = new Date();
@@ -361,7 +369,7 @@ form.addEventListener("submit", async (event) => {
         statusMessage.textContent = result.warnings?.length
             ? `Trabalho #${result.id} criado. ${result.warnings.join(" ")}`
             : `Trabalho #${result.id} criado com sucesso${attachmentSummary}.`;
-        window.setTimeout(() => window.location.assign("/trabalhos/"), result.warnings?.length ? 2500 : 700);
+        window.setTimeout(navigateToWorkList, result.warnings?.length ? 2500 : 700);
     } catch (error) {
         statusMessage.textContent = error.message || "Não foi possível criar o trabalho.";
         statusMessage.classList.add("dashboard-status-error");

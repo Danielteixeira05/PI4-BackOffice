@@ -1,5 +1,6 @@
 import { apiRequest, clearSession } from "./api.js";
 import { formatDate, statusTone } from "./admin-ui.js";
+import { hasCapability } from "./staff-area.js?v=20261210-0001";
 
 const notice = document.querySelector("#staff-notice");
 const activeList = document.querySelector("#staff-work-list");
@@ -7,8 +8,37 @@ const completedList = document.querySelector("#staff-completed-list");
 const notesWorkList = document.querySelector("#staff-notes-work-list");
 const activeDetail = document.querySelector("#staff-work-detail");
 const notesDetail = document.querySelector("#staff-team-notes");
+const portalContent = document.querySelector("#staff-portal-content");
+const delegatedPage = document.querySelector("#staff-delegated-page");
+const pageTitle = document.querySelector("#staff-page-title");
+const portalRefresh = document.querySelector("#staff-refresh");
+const portalDocumentTitle = document.title;
+let activeDelegatedKey = null;
+const pageTitleObserver = new MutationObserver(() => {
+    if (delegatedPage.hidden) {
+        return;
+    }
+    const updatedTitle = delegatedPage.querySelector("#page-title")?.textContent?.trim();
+    if (!updatedTitle) {
+        return;
+    }
+    pageTitle.textContent = updatedTitle;
+    document.title = `${updatedTitle} | Laboratório`;
+    const cachedPage = activeDelegatedKey
+        ? delegatedPages.get(activeDelegatedKey)
+        : null;
+    if (cachedPage) {
+        cachedPage.title = updatedTitle;
+    }
+});
+pageTitleObserver.observe(delegatedPage, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+});
 const viewButtons = [...document.querySelectorAll("[data-staff-view-button]")];
 const views = [...document.querySelectorAll("[data-staff-view]")];
+const capabilityLinks = [...document.querySelectorAll(".staff-capability-link")];
 
 let currentUser;
 let activeWorks = [];
@@ -16,22 +46,31 @@ let completedWorks = [];
 let selectedWorkId = null;
 let selectedNotesWorkId = null;
 const requestedView = new URLSearchParams(window.location.search).get("view");
+const initialRoute = new URLSearchParams(window.location.search).get("route");
 let stageDialogWork = null;
 let stageDialogExecution = null;
 let stageDialogStage = null;
+let moduleInstance = 0;
+const delegatedPages = new Map();
 
 document.querySelector("#staff-logout").addEventListener("click", () => {
     clearSession();
     window.location.replace("/");
 });
 
-document.querySelector("#staff-refresh").addEventListener("click", loadPortal);
+portalRefresh.addEventListener("click", loadPortal);
 
 viewButtons.forEach((button) => {
-    button.addEventListener("click", () => showView(button.dataset.staffViewButton));
+    button.addEventListener("click", () => {
+        showPortalView(button.dataset.staffViewButton, true);
+    });
 });
 
 function showView(name) {
+    portalContent.hidden = false;
+    delegatedPage.hidden = true;
+    portalRefresh.hidden = false;
+    document.title = portalDocumentTitle;
     viewButtons.forEach((button) => {
         const selected = button.dataset.staffViewButton === name;
         button.classList.toggle("active", selected);
@@ -45,9 +84,245 @@ function showView(name) {
         completed: "Trabalhos realizados",
         notes: "Notas da equipa",
     };
-    document.querySelector("#staff-page-title").textContent = titles[name];
+    pageTitle.textContent = titles[name];
     setNotice("");
 }
+
+function clearPortalViewSelection() {
+    viewButtons.forEach((button) => {
+        button.classList.remove("active");
+        button.setAttribute("aria-current", "false");
+    });
+}
+
+function getDelegatedRoute(pathname) {
+    const routes = [
+        [/^\/dashboard\/?$/, "criar_trabalhos"],
+        [/^\/trabalhos\/criar\/?$/, "criar_trabalhos"],
+        [/^\/trabalhos\/?$/, "gerir_trabalhos"],
+        [/^\/trabalhos\/\d+\/?$/, null],
+        [/^\/rececao-trabalhos\/?$/, "rececao_trabalhos"],
+        [/^\/historico\/?$/, "historico_equipa"],
+        [/^\/clientes\/?$/, "gerir_clientes"],
+        [/^\/clientes\/criar\/?$/, "gerir_clientes"],
+        [/^\/clientes\/\d+\/editar\/?$/, "gerir_clientes"],
+        [/^\/colaboradores\/?$/, "gerir_colaboradores"],
+        [/^\/colaboradores\/\d+\/editar\/?$/, "gerir_colaboradores"],
+        [/^\/aceitar-utilizadores\/?$/, "aceitar_utilizadores"],
+        [/^\/notificacoes\/?$/, "gerir_notificacoes"],
+        [/^\/permissoes\/?$/, "gerir_administradores"],
+        [/^\/configuracao-etapas\/?$/, "configurar_etapas"],
+    ];
+    const route = routes.find(([pattern]) => pattern.test(pathname));
+    return route ? { recognized: true, capability: route[1] } : null;
+}
+
+function portalRouteUrl(pageUrl) {
+    const portalUrl = new URL("/colaborador/", window.location.origin);
+    const route = `${pageUrl.pathname}${pageUrl.search}${pageUrl.hash}`;
+    portalUrl.searchParams.set("route", route);
+    for (const [key, value] of pageUrl.searchParams) {
+        portalUrl.searchParams.set(key, value);
+    }
+    return portalUrl.href;
+}
+
+function setActiveCapabilityLink(pathname) {
+    capabilityLinks.forEach((link) => {
+        const selected = new URL(link.href, window.location.origin).pathname === pathname;
+        link.classList.toggle("active", selected);
+        if (selected) {
+            link.setAttribute("aria-current", "page");
+        } else {
+            link.removeAttribute("aria-current");
+        }
+    });
+}
+
+function showDelegatedError(message) {
+    const error = document.createElement("p");
+    error.className = "portal-notice portal-notice-error";
+    error.setAttribute("role", "alert");
+    error.textContent = message;
+    activeDelegatedKey = null;
+    delegatedPage.replaceChildren(error);
+    portalContent.hidden = true;
+    delegatedPage.hidden = false;
+    portalRefresh.hidden = true;
+    pageTitle.textContent = "Área não carregada";
+    document.title = "Área não carregada | Laboratório";
+    clearPortalViewSelection();
+    setActiveCapabilityLink("");
+}
+
+async function openDelegatedPage(target, updateHistory = true) {
+    const pageUrl = new URL(target, window.location.origin);
+    const route = getDelegatedRoute(pageUrl.pathname);
+    if (pageUrl.origin !== window.location.origin || !route) {
+        return false;
+    }
+    if (route.capability && !hasCapability(currentUser, route.capability)) {
+        showDelegatedError("O administrador ainda não autorizou esta área.");
+        return false;
+    }
+
+    const pageKey = `${pageUrl.pathname}${pageUrl.search}`;
+    const cachedPage = delegatedPages.get(pageKey);
+    if (cachedPage) {
+        delegatedPage.replaceChildren(cachedPage.root);
+        activeDelegatedKey = pageKey;
+        pageTitle.textContent = cachedPage.title;
+        document.title = `${cachedPage.title} | Laboratório`;
+        portalContent.hidden = true;
+        delegatedPage.hidden = false;
+        portalRefresh.hidden = true;
+        clearPortalViewSelection();
+        setActiveCapabilityLink(pageUrl.pathname);
+        if (updateHistory) {
+            window.history.pushState(
+                { collaboratorRoute: true },
+                "",
+                portalRouteUrl(pageUrl),
+            );
+        }
+        return true;
+    }
+
+    const loading = document.createElement("p");
+    loading.className = "portal-notice";
+    loading.setAttribute("role", "status");
+    loading.textContent = "A carregar área autorizada…";
+    delegatedPage.replaceChildren(loading);
+    portalContent.hidden = true;
+    delegatedPage.hidden = false;
+    portalRefresh.hidden = true;
+    pageTitle.textContent = "A carregar área autorizada…";
+
+    try {
+        const response = await fetch(pageUrl.href, { cache: "no-store" });
+        if (!response.ok) {
+            throw new Error(`Não foi possível carregar a área (HTTP ${response.status}).`);
+        }
+
+        const pageDocument = new DOMParser().parseFromString(
+            await response.text(),
+            "text/html",
+        );
+        const sourceContent = pageDocument.querySelector(".dashboard-content");
+        if (!sourceContent) {
+            throw new Error("A página não disponibilizou o conteúdo esperado.");
+        }
+
+        const root = document.importNode(sourceContent, true);
+        root.classList.add("collaborator-page-content");
+        const title = sourceContent.querySelector("#page-title")?.textContent?.trim()
+            || pageDocument.title
+            || "Área do colaborador";
+        const pageModule = pageDocument.querySelector('script[type="module"][src]');
+        const cachedView = { root, title };
+        delegatedPages.set(pageKey, cachedView);
+        delegatedPage.replaceChildren(root);
+        activeDelegatedKey = pageKey;
+        pageTitle.textContent = title;
+        portalContent.hidden = true;
+        delegatedPage.hidden = false;
+        portalRefresh.hidden = true;
+        clearPortalViewSelection();
+        setActiveCapabilityLink(pageUrl.pathname);
+
+        if (pageModule) {
+            const moduleUrl = new URL(pageModule.getAttribute("src"), window.location.origin);
+            moduleUrl.searchParams.set("collaborator-view", String(++moduleInstance));
+            await import(moduleUrl.href);
+        }
+        cachedView.title = root.querySelector("#page-title")?.textContent?.trim()
+            || cachedView.title;
+        pageTitle.textContent = cachedView.title;
+        document.title = `${cachedView.title} | Laboratório`;
+        if (updateHistory) {
+            window.history.pushState(
+                { collaboratorRoute: true },
+                "",
+                portalRouteUrl(pageUrl),
+            );
+        }
+        return true;
+    } catch (error) {
+        delegatedPages.delete(pageKey);
+        activeDelegatedKey = null;
+        showDelegatedError(error.message || "Não foi possível carregar esta área.");
+        return false;
+    }
+}
+
+function showPortalView(name = "available", updateHistory = true) {
+    const view = ["available", "completed", "notes"].includes(name)
+        ? name
+        : "available";
+    showView(view);
+    activeDelegatedKey = null;
+    setActiveCapabilityLink("");
+    if (updateHistory) {
+        const url = new URL("/colaborador/", window.location.origin);
+        if (view !== "available") {
+            url.searchParams.set("view", view);
+        }
+        window.history.pushState({ collaboratorPortalView: view }, "", url);
+    }
+}
+
+function navigateCollaboratorPage(target) {
+    const pageUrl = new URL(target, window.location.origin);
+    if (pageUrl.origin !== window.location.origin) {
+        return;
+    }
+    if (pageUrl.pathname === "/colaborador/") {
+        showPortalView(pageUrl.searchParams.get("view") || "available");
+        return;
+    }
+    void openDelegatedPage(pageUrl);
+}
+
+window.navigateCollaboratorPage = navigateCollaboratorPage;
+
+document.addEventListener("click", (event) => {
+    const anchor = event.target instanceof Element
+        ? event.target.closest("a[href]")
+        : null;
+    if (!(anchor instanceof HTMLAnchorElement)
+        || anchor.hasAttribute("download")
+        || anchor.target === "_blank") {
+        return;
+    }
+
+    const target = new URL(anchor.href, window.location.origin);
+    if (target.origin !== window.location.origin) {
+        return;
+    }
+    if (target.pathname === "/colaborador/") {
+        event.preventDefault();
+        showPortalView(target.searchParams.get("view") || "available");
+        return;
+    }
+    if (!getDelegatedRoute(target.pathname)) {
+        return;
+    }
+
+    event.preventDefault();
+    void openDelegatedPage(target);
+}, true);
+
+window.addEventListener("popstate", () => {
+    const url = new URL(window.location.href);
+    const route = url.searchParams.get("route");
+    if (url.pathname === "/colaborador/" && route) {
+        void openDelegatedPage(route, false);
+        return;
+    }
+    if (url.pathname === "/colaborador/") {
+        showPortalView(url.searchParams.get("view") || "available", false);
+    }
+});
 
 function setNotice(message, isError = false) {
     notice.textContent = message;
@@ -889,7 +1164,15 @@ async function loadPortal() {
             window.location.replace(destinations[currentUser.perfil] || "/");
             return;
         }
+        capabilityLinks.forEach((link) => {
+            link.hidden = !hasCapability(currentUser, link.dataset.capability);
+        });
+        document.querySelector("#staff-work-overview-link").hidden =
+            !hasCapability(currentUser, "gerir_trabalhos");
         updateUser(currentUser);
+        if (initialRoute) {
+            void openDelegatedPage(initialRoute, false);
+        }
         const [activeResult, completedResult] = await Promise.all([
             apiRequest("/api/v1/trabalhos/"),
             apiRequest("/api/v1/trabalhos/realizados/"),
@@ -916,7 +1199,7 @@ async function loadPortal() {
         } else {
             activeDetail.replaceChildren(makeElement("p", "portal-empty-state", "Não existem trabalhos operacionais."));
         }
-        if (["available", "completed", "notes"].includes(requestedView)) {
+        if (!initialRoute && ["available", "completed", "notes"].includes(requestedView)) {
             showView(requestedView);
         }
         if (selectedNotesWorkId && activeWorks.some((work) => work.id === selectedNotesWorkId)) {

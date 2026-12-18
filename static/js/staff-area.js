@@ -17,7 +17,9 @@ export function configureStaffArea(user) {
     const sidebarAvatar = document.querySelector("#sidebar-avatar");
     const breadcrumb = document.querySelector(".breadcrumb-muted");
 
-    sidebarTitle.textContent = "ÁREA DO COLABORADOR";
+    if (sidebarTitle) {
+        sidebarTitle.textContent = "ÁREA DO COLABORADOR";
+    }
     brandLink.href = "/colaborador/";
     brandLink.setAttribute("aria-label", "Área do colaborador");
     sidebarName.textContent = "Colaborador";

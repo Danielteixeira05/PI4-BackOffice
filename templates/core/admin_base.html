@@ -24,6 +24,21 @@
                 <span>ADMINISTRADORA</span>
             </div>
             <nav class="sidebar-nav" aria-label="Navegação principal">
+                <a class="sidebar-link collaborator-portal-shortcut"
+                   href="{% url 'core:collaborator_portal' %}?view=available">
+                    <span class="nav-icon" aria-hidden="true">›</span>
+                    <span>Trabalho disponível</span>
+                </a>
+                <a class="sidebar-link collaborator-portal-shortcut"
+                   href="{% url 'core:collaborator_portal' %}?view=completed">
+                    <span class="nav-icon" aria-hidden="true">›</span>
+                    <span>Trabalhos realizados</span>
+                </a>
+                <a class="sidebar-link collaborator-portal-shortcut"
+                   href="{% url 'core:collaborator_portal' %}?view=notes">
+                    <span class="nav-icon" aria-hidden="true">›</span>
+                    <span>Notas da equipa</span>
+                </a>
                 <a class="sidebar-link{% if active_page == 'dashboard' %} active{% endif %}"
                    data-capability="criar_trabalhos"
                    href="{% url 'core:dashboard' %}"
@@ -38,6 +53,7 @@
                     <span>Visão geral</span>
                 </a>
                 <a class="sidebar-link{% if active_page == 'works' %} active{% endif %}"
+                   data-capability="gerir_trabalhos"
                    href="{% url 'core:work_list' %}"
                    {% if active_page == 'works' %}aria-current="page"{% endif %}>
                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"

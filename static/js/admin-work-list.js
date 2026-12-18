@@ -1,6 +1,6 @@
 import { apiRequest, clearSession } from "./api.js";
 import { createCell, formatDate, statusTone } from "./admin-ui.js";
-import { configureStaffArea } from "./staff-area.js?v=20261210-0001";
+import { configureStaffArea } from "./staff-area.js?v=20261218-0001";
 
 const workRows = document.querySelector("#work-rows");
 const searchInput = document.querySelector("#work-search");
@@ -110,7 +110,11 @@ function renderWorks() {
             if (event.target instanceof Element && event.target.closest("a, button")) {
                 return;
             }
-            window.location.assign(workLink.href);
+            if (typeof window.navigateCollaboratorPage === "function") {
+                window.navigateCollaboratorPage(workLink.href);
+            } else {
+                window.location.assign(workLink.href);
+            }
         });
 
         const stateCell = document.createElement("td");

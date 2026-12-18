@@ -66,8 +66,11 @@ class DashboardTests(TestCase):
         self.assertEqual(collaborator_response.status_code, 200)
         self.assertContains(collaborator_response, "Execução e etapas")
         self.assertContains(collaborator_response, "/static/js/collaborator-portal.js")
+        self.assertContains(collaborator_response, 'data-capability="gerir_clientes"')
+        self.assertContains(collaborator_response, 'data-capability="rececao_trabalhos"')
         self.assertContains(collaborator_response, 'class="sidebar-brand-logo"')
         self.assertContains(collaborator_response, 'class="sidebar-role"')
+        self.assertContains(collaborator_response, 'id="staff-delegated-page"')
         self.assertContains(
             collaborator_response,
             'class="staff-workspace staff-completed-workspace"',
@@ -76,7 +79,10 @@ class DashboardTests(TestCase):
         self.assertNotContains(collaborator_response, 'id="staff-completed-detail"')
         self.assertContains(collaborator_response, 'id="staff-stage-form"')
         self.assertContains(collaborator_response, 'id="staff-reopen-dialog"')
-        self.assertEqual(collaborator_response.content.count(b'class="nav-icon"'), 3)
+        self.assertEqual(
+            collaborator_response.content.count(b'data-staff-view-button='),
+            3,
+        )
         self.assertNotContains(collaborator_response, "ESTGV")
         self.assertNotContains(collaborator_response, "TECNOLOGIAS E DESIGN DE MULTIMÉDIA")
         self.assertEqual(client_response.status_code, 200)
@@ -192,6 +198,10 @@ class DashboardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Receção de trabalhos")
         self.assertContains(response, "/static/js/admin-reception.js")
+        self.assertEqual(
+            response.content.count(b'class="sidebar-link collaborator-portal-shortcut"'),
+            3,
+        )
         self.assertContains(response, 'id="reception-details-dialog"')
         self.assertContains(response, 'id="reception-details-list"')
         self.assertContains(response, 'href="/rececao-trabalhos/"')
@@ -1231,6 +1241,29 @@ class WorkAccessApiTests(TransactionTestCase):
                 codigo="rececao_trabalhos",
             ).exists()
         )
+
+    def test_all_delegated_permissions_are_returned_for_collaborator(self):
+        permissions = [
+            code
+            for code, _ in PermissaoColaborador.Codigo.choices
+        ]
+        self.api.force_authenticate(user=self.admin)
+
+        update_response = self.api.patch(
+            f"/api/v1/colaboradores/{self.collaborator.pk}/",
+            {"permissoes": permissions},
+            format="json",
+        )
+
+        self.assertEqual(update_response.status_code, 200)
+        self.assertCountEqual(update_response.data["permissoes"], permissions)
+
+        self.api.force_authenticate(user=self.collaborator)
+        current_user_response = self.api.get("/api/v1/auth/me/")
+
+        self.assertEqual(current_user_response.status_code, 200)
+        self.assertIn("no-store", current_user_response["Cache-Control"])
+        self.assertCountEqual(current_user_response.data["permissoes"], permissions)
 
     def test_only_administrators_can_read_or_update_a_collaborator(self):
         self.api.force_authenticate(user=self.collaborator)

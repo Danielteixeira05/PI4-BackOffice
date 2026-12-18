@@ -1,7 +1,7 @@
 import hashlib
 import secrets
 import unicodedata
-from datetime import timedelta
+from datetime import timedelta, timezone as datetime_timezone
 from urllib.parse import urlencode
 
 from django.contrib.auth.hashers import make_password
@@ -154,7 +154,9 @@ class TokenObtainView(generics.GenericAPIView):
 class CurrentUserView(APIView):
     def get(self, request):
         serializer = CurrentUserSerializer(request.user)
-        return Response(serializer.data)
+        response = Response(serializer.data)
+        response["Cache-Control"] = "no-store"
+        return response
 
 
 class ClientePortalProfileView(APIView):
@@ -715,10 +717,18 @@ class CollaboratorInvitationView(APIView):
             invitations = invitations.select_for_update()
         invitation = invitations.first()
 
+        if invitation is None:
+            raise ValidationError(
+                {"token": "O convite é inválido, expirou ou já foi utilizado."}
+            )
+
+        expiration = invitation.expira_em
+        if timezone.is_naive(expiration):
+            expiration = timezone.make_aware(expiration, datetime_timezone.utc)
+
         if (
-            invitation is None
-            or invitation.usado_em is not None
-            or invitation.expira_em <= timezone.now()
+            invitation.usado_em is not None
+            or expiration <= timezone.now()
             or not Colaborador.objects.filter(
                 utilizador_id=invitation.utilizador_criado_id
             ).exists()

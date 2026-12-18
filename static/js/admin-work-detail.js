@@ -1,6 +1,6 @@
 import { apiRequest, clearSession } from "./api.js?v=20261130-0025";
 import { formatDate, statusTone } from "./admin-ui.js";
-import { configureStaffArea, hasCapability } from "./staff-area.js?v=20261210-0001";
+import { configureStaffArea, hasCapability } from "./staff-area.js?v=20261218-0001";
 
 const page = document.querySelector("#work-detail");
 const workId = page.dataset.workId;

@@ -1,6 +1,6 @@
 import { apiRequest, clearSession } from "./api.js";
 import { createCell, formatDate, statusTone } from "./admin-ui.js";
-import { configureStaffArea, hasCapability } from "./staff-area.js?v=20261210-0001";
+import { configureStaffArea, hasCapability } from "./staff-area.js?v=20261218-0001";
 
 const completedStates = new Set(["Concluído", "Entregue"]);
 const historyRows = document.querySelector("#history-rows");

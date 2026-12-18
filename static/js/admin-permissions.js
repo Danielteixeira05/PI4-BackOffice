@@ -10,6 +10,12 @@ const CAPABILITIES = [
         description: "Aceder ao painel geral e criar novos trabalhos.",
     },
     {
+        code: "rececao_trabalhos",
+        icon: "↧",
+        label: "Receber pedidos de trabalhos",
+        description: "Consultar e aceitar pedidos enviados pelos clientes.",
+    },
+    {
         code: "gerir_trabalhos",
         icon: "▤",
         label: "Gerir trabalhos de todos os clientes",
@@ -332,9 +338,22 @@ async function loadPermissions() {
         }
 
         configureStaffArea(currentUser);
+        const administratorSection = document.querySelector("#admin-access-heading").closest(".access-section");
+        const adminRequest = currentUser.perfil === "administrador"
+            ? loadAdministrators()
+            : Promise.resolve();
+        if (currentUser.perfil === "colaborador") {
+            document.querySelector("#page-title").textContent = "Gerir permissões";
+            document.querySelector(".access-control-intro .page-subtitle").textContent =
+                "Atribua capacidades aos colaboradores de acordo com as permissões que recebeu.";
+            document.querySelector("#delegation-heading").textContent =
+                "Permissões dos colaboradores";
+            document.querySelector("#permission-heading").textContent =
+                "Delegar capacidades";
+            administratorSection.hidden = true;
+        }
         document.querySelector("#sidebar-email").textContent = currentUser.email;
         document.querySelector("#sidebar-name").textContent = currentUser.nome;
-        const adminRequest = loadAdministrators();
         const collaboratorRequest = apiRequest("/api/v1/colaboradores/");
         const [adminResult, collaboratorResult] = await Promise.allSettled([
             adminRequest,

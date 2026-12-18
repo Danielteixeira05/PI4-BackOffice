@@ -19,17 +19,9 @@ if (!token) {
     intro.textContent = "Este link de convite não é válido.";
     showError("Abra o link de convite completo que recebeu do administrador.");
 } else {
-    try {
-        const invitation = await apiRequest(
-            `/api/v1/convites/colaborador/?token=${encodeURIComponent(token)}`,
-        );
-        intro.textContent = `Convite para ${invitation.nome} (${invitation.email}).`;
-        form.hidden = false;
-        submitButton.disabled = false;
-    } catch (error) {
-        intro.textContent = "Não foi possível validar o convite.";
-        showError(error.message || "O convite é inválido, expirou ou já foi utilizado.");
-    }
+    intro.textContent = "Defina uma palavra-passe para ativar a sua conta.";
+    form.hidden = false;
+    submitButton.disabled = false;
 }
 
 form.addEventListener("submit", async (event) => {

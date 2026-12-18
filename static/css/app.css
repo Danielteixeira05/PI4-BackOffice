@@ -5507,6 +5507,16 @@ html[data-theme="light"] body.role-portal-page {
     outline-offset: -2px;
 }
 
+body.admin-page:not(.collaborator-area) .collaborator-portal-shortcut {
+    display: none !important;
+}
+
+.collaborator-portal-page .sidebar-nav {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
 .portal-nav-count {
     display: inline-grid;
     min-width: 1.2rem;
@@ -5573,6 +5583,16 @@ html[data-theme="light"] body.role-portal-page {
     display: grid;
     gap: 0.9rem;
     padding: 1.1rem clamp(1.2rem, 2vw, 2rem) 4rem;
+}
+
+.portal-content[hidden],
+.portal-refresh[hidden],
+.portal-stat-banner[hidden] {
+    display: none !important;
+}
+
+.collaborator-page-content {
+    width: min(100%, 94rem);
 }
 
 .portal-notice {
@@ -6513,6 +6533,11 @@ html[data-theme="light"] .portal-input[type="date"] {
         gap: 0.25rem;
         overflow-x: auto;
         padding-bottom: 0.1rem;
+    }
+
+    .role-portal-page.collaborator-portal-page .sidebar-nav {
+        flex: 0 0 auto;
+        overflow-y: hidden;
     }
 
     .role-portal-page .sidebar-link {

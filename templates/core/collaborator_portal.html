@@ -49,6 +49,61 @@
                     </svg>
                     <span>Notas da equipa</span>
                 </button>
+                <a class="sidebar-link staff-capability-link" data-capability="criar_trabalhos"
+                   href="{% url 'core:dashboard' %}" hidden>
+                    <span class="nav-icon" aria-hidden="true">›</span>
+                    <span>Visão geral</span>
+                </a>
+                <a class="sidebar-link staff-capability-link" data-capability="criar_trabalhos"
+                   href="{% url 'core:create_work' %}" hidden>
+                    <span class="nav-icon" aria-hidden="true">›</span>
+                    <span>Criar trabalho</span>
+                </a>
+                <a class="sidebar-link staff-capability-link" data-capability="gerir_trabalhos"
+                   href="{% url 'core:work_list' %}" hidden>
+                    <span class="nav-icon" aria-hidden="true">›</span>
+                    <span>Gerir trabalhos</span>
+                </a>
+                <a class="sidebar-link staff-capability-link" data-capability="rececao_trabalhos"
+                   href="{% url 'core:reception_work_list' %}" hidden>
+                    <span class="nav-icon" aria-hidden="true">›</span>
+                    <span>Receção de trabalhos</span>
+                </a>
+                <a class="sidebar-link staff-capability-link" data-capability="historico_equipa"
+                   href="{% url 'core:history' %}" hidden>
+                    <span class="nav-icon" aria-hidden="true">›</span>
+                    <span>Histórico da equipa</span>
+                </a>
+                <a class="sidebar-link staff-capability-link" data-capability="gerir_clientes"
+                   href="{% url 'core:client_list' %}" hidden>
+                    <span class="nav-icon" aria-hidden="true">›</span>
+                    <span>Clientes</span>
+                </a>
+                <a class="sidebar-link staff-capability-link" data-capability="gerir_colaboradores"
+                   href="{% url 'core:collaborator_list' %}" hidden>
+                    <span class="nav-icon" aria-hidden="true">›</span>
+                    <span>Colaboradores</span>
+                </a>
+                <a class="sidebar-link staff-capability-link" data-capability="aceitar_utilizadores"
+                   href="{% url 'core:pending_user_list' %}" hidden>
+                    <span class="nav-icon" aria-hidden="true">›</span>
+                    <span>Aceitar utilizadores</span>
+                </a>
+                <a class="sidebar-link staff-capability-link" data-capability="gerir_notificacoes"
+                   href="{% url 'core:notification_list' %}" hidden>
+                    <span class="nav-icon" aria-hidden="true">›</span>
+                    <span>Notificações</span>
+                </a>
+                <a class="sidebar-link staff-capability-link" data-capability="gerir_administradores"
+                   href="{% url 'core:permission_list' %}" hidden>
+                    <span class="nav-icon" aria-hidden="true">›</span>
+                    <span>Permissões</span>
+                </a>
+                <a class="sidebar-link staff-capability-link" data-capability="configurar_etapas"
+                   href="{% url 'core:stage_configuration' %}" hidden>
+                    <span class="nav-icon" aria-hidden="true">›</span>
+                    <span>Configuração de etapas</span>
+                </a>
             </nav>
             <div class="sidebar-bottom">
                 <div class="sidebar-user">
@@ -75,9 +130,10 @@
             <div><p class="portal-kicker">BACKOFFICE / EXECUÇÃO E ETAPAS</p><h1 id="staff-page-title">Execução e etapas</h1></div>
             <button class="portal-refresh" id="staff-refresh" type="button">Atualizar</button>
         </header>
-        <div class="portal-content">
+        <div class="portal-content" id="staff-portal-content">
             <p class="portal-notice" id="staff-notice" role="status" aria-live="polite">A carregar trabalhos…</p>
-            <a class="portal-stat-banner" href="{% url 'core:work_list' %}"
+            <a class="portal-stat-banner" id="staff-work-overview-link"
+               href="{% url 'core:work_list' %}"
                aria-label="Ver todos os trabalhos operacionais">
                 <span class="portal-live-dot" aria-hidden="true"></span>
                 <div><strong id="staff-visible-count">— trabalhos visíveis</strong><small>Todos os trabalhos operacionais · ações limitadas ao responsável</small></div>
@@ -195,10 +251,19 @@
                 </form>
             </dialog>
         </div>
+        <div class="portal-content collaborator-delegated-content" id="staff-delegated-page" hidden></div>
+        <div class="staff-page-compat" hidden aria-hidden="true">
+            <span id="sidebar-title"></span>
+            <span id="sidebar-name"></span>
+            <span id="sidebar-avatar"></span>
+            <span id="sidebar-email"></span>
+            <span class="breadcrumb-muted"></span>
+            <button id="logout-button" type="button"></button>
+        </div>
     </main>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{% static 'js/collaborator-portal.js' %}?v=20261217-0005"></script>
+<script type="module" src="{% static 'js/collaborator-portal.js' %}?v=20261218-0008"></script>
 {% endblock %}
