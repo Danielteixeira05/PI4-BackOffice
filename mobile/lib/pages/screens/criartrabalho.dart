@@ -12,6 +12,17 @@ class CriarTrabalhoAdminPage extends StatefulWidget {
 }
 
 class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
+  static const List<int> _superiorDireito = [18, 17, 16, 15, 14, 13, 12, 11];
+  static const List<int> _superiorEsquerdo = [21, 22, 23, 24, 25, 26, 27, 28];
+  static const List<int> _inferiorDireito = [48, 47, 46, 45, 44, 43, 42, 41];
+  static const List<int> _inferiorEsquerdo = [31, 32, 33, 34, 35, 36, 37, 38];
+  static const List<int> _todosOsDentes = [
+    ..._superiorDireito,
+    ..._superiorEsquerdo,
+    ..._inferiorDireito,
+    ..._inferiorEsquerdo,
+  ];
+
   // Controladores e Estados
   final AdminApi _api = AdminApi.instance;
   final TextEditingController _pacienteController = TextEditingController();
@@ -70,7 +81,6 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
   static const Color goldPrimary = Color(0xFFD4AF37);
   static const Color goldLight = Color(0xFFF3D06B);
   static const Color textGrey = Color(0xFF8E8E93);
-  static const Color cyanAccent = Color(0xFF1EC8C8);
 
   @override
   void dispose() {
@@ -146,21 +156,6 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
       ),
       child: Column(
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            color: const Color(0xFF121214),
-            child: const Text(
-              'ESTGV  •  TECNOLOGIAS E DESIGN DE MULTIMÉDIA — PI4',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: textGrey,
-                fontSize: 9,
-                letterSpacing: 1.2,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Row(
@@ -734,57 +729,153 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
   }
 
   Widget _buildOdontogramaSection() {
-    const dentes = [
-      18,
-      17,
-      16,
-      15,
-      14,
-      13,
-      12,
-      11,
-      21,
-      22,
-      23,
-      24,
-      25,
-      26,
-      27,
-      28,
-      38,
-      37,
-      36,
-      35,
-      34,
-      33,
-      32,
-      31,
-      41,
-      42,
-      43,
-      44,
-      45,
-      46,
-      47,
-      48,
-    ];
+    final selectedTeeth = _dentesSelecionados.length;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cardDark,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderDark),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Dentes envolvidos',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: selectedTeeth == 0
+                    ? null
+                    : () => setState(_dentesSelecionados.clear),
+                style: TextButton.styleFrom(
+                  foregroundColor: textGrey,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 32),
+                ),
+                child: const Text('Limpar'),
+              ),
+            ],
+          ),
+          const Text(
+            'Selecione os dentes aplicáveis (numeração FDI).',
+            style: TextStyle(color: textGrey, fontSize: 12),
+          ),
+          const SizedBox(height: 16),
+          _buildOdontogramArch(
+            'Arcada superior',
+            'Direita do paciente · Q1',
+            _superiorDireito,
+            'Esquerda do paciente · Q2',
+            _superiorEsquerdo,
+          ),
+          const Divider(color: borderDark, height: 28),
+          _buildOdontogramArch(
+            'Arcada inferior',
+            'Direita do paciente · Q4',
+            _inferiorDireito,
+            'Esquerda do paciente · Q3',
+            _inferiorEsquerdo,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  selectedTeeth == 0
+                      ? 'Nenhum dente selecionado'
+                      : '$selectedTeeth ${selectedTeeth == 1 ? 'dente selecionado' : 'dentes selecionados'}',
+                  style: const TextStyle(color: textGrey, fontSize: 12),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              TextButton(
+                onPressed: selectedTeeth == _todosOsDentes.length
+                    ? null
+                    : () => setState(() {
+                        _dentesSelecionados
+                          ..clear()
+                          ..addAll(_todosOsDentes);
+                      }),
+                style: TextButton.styleFrom(
+                  foregroundColor: goldPrimary,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 32),
+                ),
+                child: const Text('Selecionar todos'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
+  Widget _buildOdontogramArch(
+    String title,
+    String rightLabel,
+    List<int> rightTeeth,
+    String leftLabel,
+    List<int> leftTeeth,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Dentes envolvidos',
-          style: TextStyle(
-            color: Colors.white70,
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
+        Text(
+          title.toUpperCase(),
+          style: const TextStyle(
+            color: goldPrimary,
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1,
           ),
         ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          runSpacing: 2,
-          children: dentes.map(_buildToothSelector).toList(),
+        const SizedBox(height: 10),
+        _buildToothQuadrant(rightLabel, rightTeeth),
+        const SizedBox(height: 12),
+        _buildToothQuadrant(leftLabel, leftTeeth),
+      ],
+    );
+  }
+
+  Widget _buildToothQuadrant(String label, List<int> teeth) {
+    const spacing = 3.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(color: textGrey, fontSize: 10)),
+        const SizedBox(height: 5),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final toothWidth = ((constraints.maxWidth - spacing * 7) / 8).clamp(
+              32.0,
+              44.0,
+            );
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var index = 0; index < teeth.length; index++) ...[
+                    if (index > 0) const SizedBox(width: spacing),
+                    SizedBox(
+                      width: toothWidth,
+                      height: 54,
+                      child: _buildToothSelector(teeth[index]),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
         ),
       ],
     );
@@ -792,25 +883,55 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
 
   Widget _buildToothSelector(int number) {
     final selected = _dentesSelecionados.contains(number);
-    return ChoiceChip(
-      label: Text('$number'),
+    return Semantics(
+      button: true,
       selected: selected,
-      selectedColor: cyanAccent,
-      backgroundColor: cardDark,
-      side: BorderSide(color: selected ? cyanAccent : borderDark),
-      labelStyle: TextStyle(
-        color: selected ? Colors.black : Colors.white70,
-        fontSize: 11,
+      label: 'Dente $number',
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            if (!_dentesSelecionados.remove(number)) {
+              _dentesSelecionados.add(number);
+            }
+          });
+        },
+        borderRadius: BorderRadius.circular(8),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          decoration: BoxDecoration(
+            color: selected ? goldPrimary.withValues(alpha: 0.1) : null,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: selected ? goldPrimary : Colors.transparent,
+            ),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 18,
+                height: 24,
+                child: ClipPath(
+                  clipper: const _BackofficeToothClipper(),
+                  child: ColoredBox(
+                    color: selected ? goldPrimary : const Color(0xFF68749A),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                '$number',
+                style: TextStyle(
+                  color: selected ? goldPrimary : textGrey,
+                  fontSize: 9,
+                  height: 1,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-      onSelected: (value) {
-        setState(() {
-          if (value) {
-            _dentesSelecionados.add(number);
-          } else {
-            _dentesSelecionados.remove(number);
-          }
-        });
-      },
     );
   }
 
@@ -1069,4 +1190,25 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
       if (mounted) setState(() => _aSubmeter = false);
     }
   }
+}
+
+class _BackofficeToothClipper extends CustomClipper<Path> {
+  const _BackofficeToothClipper();
+
+  @override
+  Path getClip(Size size) {
+    return Path()
+      ..moveTo(size.width * 0.22, 0)
+      ..lineTo(size.width * 0.78, 0)
+      ..lineTo(size.width, size.height * 0.24)
+      ..lineTo(size.width * 0.86, size.height)
+      ..lineTo(size.width * 0.58, size.height * 0.68)
+      ..lineTo(size.width * 0.42, size.height * 0.68)
+      ..lineTo(size.width * 0.14, size.height)
+      ..lineTo(0, size.height * 0.24)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant _BackofficeToothClipper oldClipper) => false;
 }

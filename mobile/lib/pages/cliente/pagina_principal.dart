@@ -121,19 +121,6 @@ class _PortalClinicaPageState extends State<PortalClinicaPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Cabeçalho académico / contexto
-                const Center(
-                  child: Text(
-                    'ESTGV • TECNOLOGIAS E DESIGN DE MULTIMÉDIA — PI4',
-                    style: TextStyle(
-                      color: AppColors.portalTextMuted,
-                      fontSize: 10,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
                 // Top bar: Logo + Badge role + Sino + Logout
                 Row(
                   children: [
