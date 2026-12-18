@@ -57,8 +57,19 @@
         </div>
     </section>
 </section>
+<dialog class="execution-action-dialog reception-details-dialog" id="reception-details-dialog"
+        aria-labelledby="reception-details-title">
+    <div class="reception-details-content">
+        <p class="eyebrow">PEDIDO RECEBIDO</p>
+        <h2 id="reception-details-title">Detalhes do pedido</h2>
+        <dl class="reception-details-list" id="reception-details-list"></dl>
+        <div class="execution-dialog-actions">
+            <button class="button-secondary" id="reception-details-close" type="button">Fechar</button>
+        </div>
+    </div>
+</dialog>
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{% static 'js/admin-reception.js' %}?v=20261207-0001"></script>
+<script type="module" src="{% static 'js/admin-reception.js' %}?v=20261218-0001"></script>
 {% endblock %}

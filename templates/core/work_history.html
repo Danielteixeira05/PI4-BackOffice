@@ -60,8 +60,29 @@
         </div>
     </section>
 </section>
+<dialog class="execution-action-dialog" id="history-reopen-dialog"
+        aria-labelledby="history-reopen-dialog-title">
+    <form id="history-reopen-form">
+        <p class="eyebrow">TRABALHO CONCLUÍDO</p>
+        <h2 id="history-reopen-dialog-title">Reabrir trabalho</h2>
+        <p>As etapas concluídas serão mantidas. Indica a reparação ou o motivo da reabertura.</p>
+        <label class="execution-dialog-field">
+            <span>Reparação ou motivo</span>
+            <textarea id="history-reopen-reason" maxlength="2000" required
+                      placeholder="Descreve a reparação ou o motivo da reabertura"></textarea>
+        </label>
+        <p class="execution-dialog-error" id="history-reopen-error"
+           role="alert" hidden></p>
+        <div class="execution-dialog-actions">
+            <button class="button-secondary" id="history-reopen-cancel"
+                    type="button">Cancelar</button>
+            <button class="button-primary" id="history-reopen-submit"
+                    type="submit">Reabrir trabalho</button>
+        </div>
+    </form>
+</dialog>
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{% static 'js/admin-work-history.js' %}?v=20261210-0001"></script>
+<script type="module" src="{% static 'js/admin-work-history.js' %}?v=20261217-0002"></script>
 {% endblock %}

@@ -822,6 +822,8 @@ class TrabalhoSerializer(TrabalhoDentesSerializerMixin, serializers.ModelSeriali
             trabalho.encomenda.estado in ("pendente", "Em Avaliação")
             and trabalho.encomenda.data_aceitacao is None
         ):
+            if self.context.get("client_facing"):
+                return "Em Processamento"
             return "Em Avaliação"
         return {
             "pendente": "Por Iniciar",
@@ -865,6 +867,11 @@ class TrabalhoDetalheViewSerializer(
         read_only_fields = fields
 
     def get_estado(self, trabalho):
+        if (
+            self.context.get("client_facing")
+            and trabalho.estado == "Em Avaliação"
+        ):
+            return "Em Processamento"
         return {
             "pendente": "Por Iniciar",
             "em_progresso": "Em Processamento",
@@ -926,6 +933,14 @@ class NotaExecucaoCreateSerializer(serializers.Serializer):
     visivel_cliente = serializers.BooleanField(required=False, default=False)
 
 
+class TrabalhoReabrirSerializer(serializers.Serializer):
+    justificacao = serializers.CharField(
+        max_length=2000,
+        allow_blank=False,
+        trim_whitespace=True,
+    )
+
+
 class TrabalhoFicheiroUploadSerializer(serializers.Serializer):
     ficheiro = serializers.FileField()
     visivel_cliente = serializers.BooleanField(required=False, default=False)
@@ -980,9 +995,17 @@ class EtapaExecucaoActionSerializer(serializers.Serializer):
             )
         next_stage = attrs.get("etapa_seguinte_id")
         next_collaborator = attrs.get("colaborador_seguinte_id")
-        if action == "concluir" and (next_stage is None) != (next_collaborator is None):
+        if (
+            action == "concluir"
+            and next_stage is None
+            and next_collaborator is not None
+        ):
             raise serializers.ValidationError(
-                "Para encaminhar a etapa seguinte, seleciona a etapa e o colaborador."
+                {
+                    "colaborador_seguinte_id": (
+                        "Seleciona uma etapa antes de atribuir o colaborador."
+                    )
+                }
             )
         if action != "concluir" and (
             next_stage is not None or next_collaborator is not None
@@ -1106,6 +1129,13 @@ class ClientePedidoCreateSerializer(serializers.Serializer):
         return unique_materials
 
     def validate(self, attrs):
+        today = timezone.localdate()
+        for field in ("data_proxima_consulta", "data_limite"):
+            date = attrs.get(field)
+            if date is not None and date < today:
+                raise serializers.ValidationError(
+                    {field: "Não é possível selecionar uma data no passado."}
+                )
         if attrs.get("materiais") and attrs.get("materiais_catalogo"):
             raise serializers.ValidationError(
                 {"materiais": "Indica os materiais por nome ou por ID, não ambos."}

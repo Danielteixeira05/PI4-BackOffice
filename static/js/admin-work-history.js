@@ -10,6 +10,7 @@ const statusMessage = document.querySelector("#history-status");
 const refreshButton = document.querySelector("#refresh-history");
 let historyWorks = [];
 let currentUser = null;
+let workToReopen = null;
 
 document.querySelector("#logout-button").addEventListener("click", () => {
     clearSession();
@@ -100,8 +101,8 @@ function renderHistory() {
             const reopenButton = document.createElement("button");
             reopenButton.className = "btn btn-gold btn-sm";
             reopenButton.type = "button";
-            reopenButton.textContent = "Reparação / manutenção";
-            reopenButton.addEventListener("click", () => reopenWork(work, reopenButton));
+            reopenButton.textContent = "Reabrir trabalho";
+            reopenButton.addEventListener("click", () => openReopenDialog(work));
             actionsCell.append(reopenButton);
         }
         row.append(actionsCell);
@@ -109,28 +110,49 @@ function renderHistory() {
     }
 }
 
-async function reopenWork(work, button) {
-    const confirmed = window.confirm(
-        `Reabrir o trabalho #${work.id} para reparação/manutenção? Será criada uma etapa e o trabalho ficará disponível aos colaboradores.`,
-    );
-    if (!confirmed) {
+function openReopenDialog(work) {
+    workToReopen = work;
+    document.querySelector("#history-reopen-reason").value = "";
+    document.querySelector("#history-reopen-error").hidden = true;
+    document.querySelector("#history-reopen-dialog").showModal();
+}
+
+async function reopenWork(event) {
+    event.preventDefault();
+    if (!workToReopen) {
         return;
     }
 
-    button.disabled = true;
+    const reason = document.querySelector("#history-reopen-reason").value.trim();
+    const submit = document.querySelector("#history-reopen-submit");
+    const error = document.querySelector("#history-reopen-error");
+    if (!reason) {
+        error.textContent = "Indica a reparação ou o motivo da reabertura.";
+        error.hidden = false;
+        return;
+    }
+
+    submit.disabled = true;
     statusMessage.classList.remove("dashboard-status-error");
-    statusMessage.textContent = `A reabrir o trabalho #${work.id}…`;
+    statusMessage.textContent = `A reabrir o trabalho #${workToReopen.id}…`;
     try {
-        await apiRequest(`/api/v1/trabalhos/${work.id}/reabrir/`, { method: "POST" });
+        const result = await apiRequest(
+            `/api/v1/trabalhos/${workToReopen.id}/reabrir/`,
+            { method: "POST", body: { justificacao: reason } },
+        );
+        document.querySelector("#history-reopen-dialog").close();
         const loaded = await loadHistory();
         if (loaded) {
-            statusMessage.textContent =
-                `Trabalho #${work.id} reaberto para reparação/manutenção.`;
+            statusMessage.textContent = result.detail || "Trabalho reaberto.";
         }
     } catch (error) {
-        statusMessage.textContent = error.message || "Não foi possível reabrir o trabalho.";
+        const message = error.message || "Não foi possível reabrir o trabalho.";
+        document.querySelector("#history-reopen-error").textContent = message;
+        document.querySelector("#history-reopen-error").hidden = false;
+        statusMessage.textContent = message;
         statusMessage.classList.add("dashboard-status-error");
-        button.disabled = false;
+    } finally {
+        submit.disabled = false;
     }
 }
 
@@ -167,5 +189,9 @@ async function loadHistory() {
 searchInput.addEventListener("input", renderHistory);
 stateFilter.addEventListener("change", renderHistory);
 refreshButton.addEventListener("click", loadHistory);
+document.querySelector("#history-reopen-form").addEventListener("submit", reopenWork);
+document.querySelector("#history-reopen-cancel").addEventListener("click", () => {
+    document.querySelector("#history-reopen-dialog").close();
+});
 
 loadHistory();

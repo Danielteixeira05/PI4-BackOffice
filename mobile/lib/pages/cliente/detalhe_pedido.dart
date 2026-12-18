@@ -290,9 +290,6 @@ class _DetalhePedidoPageState extends State<DetalhePedidoPage> {
 
   String _descricaoEstado(String estado) {
     final valor = estado.toLowerCase();
-    if (valor.contains('avalia')) {
-      return 'O pedido aguarda avaliação pelo laboratório.';
-    }
     if (valor.contains('conclu') || valor.contains('entreg')) {
       return 'O trabalho foi concluído pelo laboratório.';
     }

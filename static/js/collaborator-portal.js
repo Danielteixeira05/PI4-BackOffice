@@ -6,7 +6,6 @@ const activeList = document.querySelector("#staff-work-list");
 const completedList = document.querySelector("#staff-completed-list");
 const notesWorkList = document.querySelector("#staff-notes-work-list");
 const activeDetail = document.querySelector("#staff-work-detail");
-const completedDetail = document.querySelector("#staff-completed-detail");
 const notesDetail = document.querySelector("#staff-team-notes");
 const viewButtons = [...document.querySelectorAll("[data-staff-view-button]")];
 const views = [...document.querySelectorAll("[data-staff-view]")];
@@ -15,8 +14,11 @@ let currentUser;
 let activeWorks = [];
 let completedWorks = [];
 let selectedWorkId = null;
-let selectedCompletedId = null;
 let selectedNotesWorkId = null;
+const requestedView = new URLSearchParams(window.location.search).get("view");
+let stageDialogWork = null;
+let stageDialogExecution = null;
+let stageDialogStage = null;
 
 document.querySelector("#staff-logout").addEventListener("click", () => {
     clearSession();
@@ -89,17 +91,22 @@ function getArray(data) {
     return Array.isArray(data?.results) ? data.results : [];
 }
 
-function renderWorkList(container, works, selectedId, onSelect, emptyText) {
+function renderWorkList(container, works, selectedId, onSelect, emptyText, hrefForWork = null) {
     container.replaceChildren();
     if (works.length === 0) {
         container.append(makeElement("p", "portal-empty-state", emptyText));
         return;
     }
     for (const work of works) {
-        const button = makeElement("button", "staff-work-list-item");
-        button.type = "button";
+        const isLink = typeof hrefForWork === "function";
+        const button = makeElement(isLink ? "a" : "button", "staff-work-list-item");
+        if (isLink) {
+            button.href = hrefForWork(work);
+        } else {
+            button.type = "button";
+            button.setAttribute("aria-pressed", String(work.id === selectedId));
+        }
         button.classList.toggle("selected", work.id === selectedId);
-        button.setAttribute("aria-pressed", String(work.id === selectedId));
         const copy = makeElement("span", "staff-work-list-copy");
         const title = makeElement("strong", "", work.tipo_trabalho_nome || work.natureza || "Trabalho");
         const patient = makeElement("span", "", work.paciente_nome || "Paciente por identificar");
@@ -113,7 +120,9 @@ function renderWorkList(container, works, selectedId, onSelect, emptyText) {
         const arrow = makeElement("span", "staff-work-arrow", "›");
         arrow.setAttribute("aria-hidden", "true");
         button.append(copy, badge, arrow);
-        button.addEventListener("click", () => onSelect(work));
+        if (!isLink) {
+            button.addEventListener("click", () => onSelect(work));
+        }
         container.append(button);
     }
 }
@@ -131,75 +140,531 @@ function renderKeyValue(label, value) {
     return item;
 }
 
-function renderStage(stage, workId, canAct) {
-    const item = makeElement("article", "staff-stage-item");
-    const heading = makeElement("div", "staff-stage-heading");
-    const title = makeElement("strong", "", stage.nome);
-    const stateLabel = {
-        pendente: "Por fazer",
-        "Por Iniciar": "Por fazer",
-        em_progresso: "Em processamento",
-        standby: "Standby",
-        concluida: "Concluída",
-        concluido: "Concluída",
-    }[stage.estado] || stage.estado;
-    const badge = makeElement("span", `staff-stage-state stage-${stage.estado}`, stateLabel);
-    heading.append(title, badge);
-    item.append(heading);
-    if (stage.responsavel) {
-        item.append(makeElement("p", "staff-stage-owner", `Responsável: ${stage.responsavel}`));
-    }
-
-    const actions = makeElement("div", "staff-stage-actions");
-    const isAssignedToUser = stage.responsavel_id === currentUser.id;
-    const addAction = (label, action, className = "") => {
-        const button = makeElement("button", `portal-small-button ${className}`, label);
-        button.type = "button";
-        button.addEventListener("click", () => runStageAction(workId, stage, action, button));
-        actions.append(button);
-    };
-
-    if (canAct && stage.estado === "pendente") {
-        addAction("Assumir etapa", "assumir");
-    } else if (canAct && stage.estado === "em_progresso" && isAssignedToUser) {
-        addAction("Concluir etapa", "concluir", "portal-small-button-primary");
-        addAction("Cancelar etapa", "cancelar");
-        addAction("Standby", "standby");
-    } else if (canAct && stage.estado === "standby" && isAssignedToUser) {
-        addAction("Retomar etapa", "retomar", "portal-small-button-primary");
-    }
-    if (actions.childElementCount) {
-        item.append(actions);
-    }
-    return item;
+function canManageWorks() {
+    return Array.isArray(currentUser?.permissoes)
+        && currentUser.permissoes.includes("gerir_trabalhos");
 }
 
-async function runStageAction(workId, stage, action, button) {
-    let justification;
-    if (action === "standby") {
-        justification = window.prompt("Indica o motivo para colocar a etapa em standby:");
-        if (justification === null) {
+function createStageAction(
+    label,
+    description,
+    action,
+    work,
+    execution,
+    stage,
+    tone,
+    iconText,
+) {
+    const button = makeElement("button", `execution-action execution-action-${tone}`);
+    button.type = "button";
+    button.dataset.stageAction = action;
+
+    const icon = makeElement("span", "execution-action-icon", iconText);
+    icon.setAttribute("aria-hidden", "true");
+    const copy = makeElement("span");
+    copy.append(
+        makeElement("strong", "", label),
+        makeElement("small", "", description),
+    );
+    button.append(icon, copy);
+    button.addEventListener(
+        "click",
+        () => handleStageAction(work, execution, stage, action, button),
+    );
+    return button;
+}
+
+function renderStageManagement(work, execution, readOnly) {
+    const panel = makeElement("section", "panel execution-current-panel");
+    const stage = execution.etapa_atual;
+    const availableTemplates = execution.etapas_modelo_disponiveis || [];
+    const stages = execution.etapas || [];
+    const canManage = canManageWorks();
+    panel.classList.add(stage ? "is-active" : "is-empty");
+
+    const heading = makeElement("div", "execution-current-heading");
+    const icon = makeElement("span", "execution-clock-icon", stage ? "◷" : "+");
+    icon.setAttribute("aria-hidden", "true");
+    const titleBlock = makeElement("div");
+    if (stage) {
+        titleBlock.append(
+            makeElement("p", "eyebrow", "ÚNICA ETAPA ATIVA"),
+            makeElement("h2", "", stage.nome),
+            makeElement("p", "", stage.responsavel || "Sem colaborador associado"),
+        );
+    } else {
+        titleBlock.append(
+            makeElement("h2", "", "Nenhuma etapa ativa"),
+            makeElement("p", "", "Qualquer etapa pode ser escolhida a seguir."),
+        );
+    }
+    heading.append(icon, titleBlock);
+
+    if (!stage) {
+        const workIsClosed = isCompletedWork(work.estado || execution.estado_trabalho);
+        const hasAvailableStages = stages.some(
+            (item) => item.ativa && item.estado === "pendente",
+        ) || availableTemplates.length > 0;
+        if (workIsClosed && !readOnly) {
+            const button = makeElement(
+                "button",
+                "execution-stage-action is-primary",
+                "Reabrir trabalho",
+            );
+            button.type = "button";
+            button.addEventListener("click", () => openStaffReopenDialog(work));
+            heading.append(button);
+        } else if (hasAvailableStages || canManage) {
+            const button = makeElement(
+                "button",
+                "execution-stage-action is-primary",
+                "Escolher etapa",
+            );
+            button.type = "button";
+            button.addEventListener("click", () => openStageDialog("iniciar", work, execution));
+            heading.append(button);
+        }
+        panel.append(heading);
+        if (!hasAvailableStages && !canManage && !workIsClosed) {
+            const workIsCancelled = work.estado === "Cancelado";
+            panel.append(
+                makeElement(
+                    "p",
+                    "execution-empty",
+                    workIsClosed
+                        ? "O trabalho está concluído e não tem etapas abertas."
+                        : workIsCancelled
+                            ? "O trabalho está cancelado e não tem etapas abertas."
+                            : "Não existem etapas abertas para assumir.",
+                ),
+            );
+        }
+        return panel;
+    }
+
+    panel.append(heading);
+    const isOwner = String(stage.responsavel_id) === String(currentUser.id);
+    if (!readOnly && stage.ativa && (canManage || isOwner)) {
+        const actions = makeElement("div", "execution-actions");
+        if (stage.estado === "em_progresso") {
+            actions.append(
+                createStageAction(
+                    "Concluir etapa",
+                    "Deixar o trabalho em aberto",
+                    "concluir",
+                    work,
+                    execution,
+                    stage,
+                    "complete",
+                    "✓",
+                ),
+                createStageAction(
+                    "Cancelar etapa",
+                    "Libertar sem concluir",
+                    "cancelar",
+                    work,
+                    execution,
+                    stage,
+                    "cancel",
+                    "+",
+                ),
+                createStageAction(
+                    "Standby",
+                    "Suspender com justificação",
+                    "standby",
+                    work,
+                    execution,
+                    stage,
+                    "standby",
+                    "◷",
+                ),
+            );
+        } else if (stage.estado === "standby") {
+            actions.append(
+                createStageAction(
+                    "Retomar etapa",
+                    "Continuar a execução",
+                    "retomar",
+                    work,
+                    execution,
+                    stage,
+                    "complete",
+                    "▶",
+                ),
+                createStageAction(
+                    "Cancelar etapa",
+                    "Libertar sem concluir",
+                    "cancelar",
+                    work,
+                    execution,
+                    stage,
+                    "cancel",
+                    "+",
+                ),
+            );
+        }
+        if (actions.childElementCount) {
+            panel.append(actions);
+        }
+    } else if (!readOnly && stage.ativa) {
+        panel.append(
+            makeElement(
+                "p",
+                "execution-empty",
+                `Etapa atribuída a ${stage.responsavel || "outro colaborador"}. Apenas o responsável pode atualizá-la.`,
+            ),
+        );
+    }
+    return panel;
+}
+
+function isCompletedWork(state) {
+    return ["concluido", "entregue"].includes(
+        String(state || "")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLocaleLowerCase("pt-PT"),
+    );
+}
+
+function openStaffReopenDialog(work) {
+    const dialog = document.querySelector("#staff-reopen-dialog");
+    dialog.dataset.workId = String(work.id);
+    document.querySelector("#staff-reopen-reason").value = "";
+    document.querySelector("#staff-reopen-error").hidden = true;
+    dialog.showModal();
+}
+
+async function submitStaffReopen(event) {
+    event.preventDefault();
+    const dialog = document.querySelector("#staff-reopen-dialog");
+    const reason = document.querySelector("#staff-reopen-reason").value.trim();
+    const error = document.querySelector("#staff-reopen-error");
+    const submit = document.querySelector("#staff-reopen-submit");
+    if (!reason) {
+        error.textContent = "Indica a reparação ou o motivo da reabertura.";
+        error.hidden = false;
+        return;
+    }
+
+    submit.disabled = true;
+    error.hidden = true;
+    setNotice("A reabrir trabalho…");
+    try {
+        const result = await apiRequest(
+            `/api/v1/trabalhos/${encodeURIComponent(dialog.dataset.workId)}/reabrir/`,
+            { method: "POST", body: { justificacao: reason } },
+        );
+        dialog.close();
+        await loadPortal();
+        setNotice(result.detail || "Trabalho reaberto.");
+    } catch (requestError) {
+        error.textContent = requestError.message || "Não foi possível reabrir o trabalho.";
+        error.hidden = false;
+        setNotice(error.textContent, true);
+    } finally {
+        submit.disabled = false;
+    }
+}
+
+function populateCollaboratorSelect(select, collaborators, placeholder) {
+    select.replaceChildren();
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = placeholder;
+    select.append(option);
+    for (const collaborator of collaborators) {
+        const collaboratorOption = document.createElement("option");
+        collaboratorOption.value = String(collaborator.id);
+        collaboratorOption.textContent = String(collaborator.id) === String(currentUser.id)
+            ? `${collaborator.nome} · assumir pessoalmente`
+            : collaborator.nome;
+        select.append(collaboratorOption);
+    }
+}
+
+function openStageDialog(action, work, execution, stage = null) {
+    const dialog = document.querySelector("#staff-stage-dialog");
+    const eyebrow = document.querySelector("#staff-stage-dialog-eyebrow");
+    const title = document.querySelector("#staff-stage-dialog-title");
+    const description = document.querySelector("#staff-stage-dialog-description");
+    const startFields = document.querySelector("#staff-stage-start-fields");
+    const startSelect = document.querySelector("#staff-stage-start-select");
+    const customNameField = document.querySelector("#staff-stage-custom-name-field");
+    const startCollaboratorField = document.querySelector(
+        "#staff-stage-start-collaborator-field",
+    );
+    const justificationField = document.querySelector(
+        "#staff-stage-justification-field",
+    );
+    const nextFields = document.querySelector("#staff-stage-next-fields");
+    const nextSelect = document.querySelector("#staff-stage-next-select");
+    const nextCollaboratorField = document.querySelector(
+        "#staff-stage-next-collaborator-field",
+    );
+    const nextCollaborator = document.querySelector("#staff-stage-next-collaborator");
+    const submit = document.querySelector("#staff-stage-dialog-submit");
+    const error = document.querySelector("#staff-stage-dialog-error");
+
+    stageDialogWork = work;
+    stageDialogExecution = execution;
+    stageDialogStage = stage;
+    dialog.dataset.action = action;
+    error.hidden = true;
+    startFields.hidden = action !== "iniciar";
+    justificationField.hidden = action !== "standby";
+    nextFields.hidden = action !== "concluir";
+    nextSelect.required = false;
+    nextCollaboratorField.hidden = true;
+    document.querySelector("[data-staff-next-required]").hidden = true;
+    document.querySelector("#staff-stage-justification").value = "";
+    eyebrow.hidden = !["iniciar", "concluir"].includes(action);
+
+    if (action === "iniciar") {
+        eyebrow.textContent = "NOVA ETAPA";
+        title.textContent = "Escolher etapa";
+        description.textContent =
+            "Não existe uma ordem obrigatória. Apenas uma etapa pode estar ativa.";
+        submit.textContent = canManageWorks() ? "Atribuir e iniciar" : "Assumir e iniciar";
+
+        startSelect.replaceChildren();
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = "Seleciona uma etapa";
+        startSelect.append(placeholder);
+        for (const candidate of execution.etapas || []) {
+            if (!candidate.ativa || candidate.estado !== "pendente") {
+                continue;
+            }
+            const option = document.createElement("option");
+            option.value = `etapa:${candidate.id}`;
+            option.textContent = candidate.nome;
+            startSelect.append(option);
+        }
+        for (const template of execution.etapas_modelo_disponiveis || []) {
+            const option = document.createElement("option");
+            option.value = `template:${template.id}`;
+            option.textContent = template.nome;
+            startSelect.append(option);
+        }
+        if (canManageWorks()) {
+            const customOption = document.createElement("option");
+            customOption.value = "custom";
+            customOption.textContent = "Criar etapa específica para este trabalho…";
+            startSelect.append(customOption);
+            if (startSelect.options.length === 2) {
+                startSelect.value = "custom";
+            }
+        }
+        document.querySelector("#staff-stage-custom-name").value = "";
+        customNameField.hidden = startSelect.value !== "custom";
+        populateCollaboratorSelect(
+            document.querySelector("#staff-stage-start-collaborator"),
+            execution.colaboradores || [],
+            "Seleciona um colaborador",
+        );
+        startCollaboratorField.hidden = !canManageWorks();
+    } else if (action === "concluir") {
+        eyebrow.textContent = "ETAPA CONCLUÍDA";
+        title.textContent = "Indicar próxima etapa";
+        description.textContent =
+            "Define o próximo passo e atribui um colaborador apenas se necessário.";
+        submit.textContent = "Concluir etapa";
+
+        nextSelect.replaceChildren();
+        const nextStages = (execution.etapas || []).filter(
+            (candidate) => candidate.id !== stage.id
+                && candidate.ativa
+                && candidate.estado === "pendente",
+        );
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = nextStages.length
+            ? "Selecionar próxima etapa"
+            : "Sem outra etapa disponível";
+        nextSelect.append(placeholder);
+        for (const candidate of nextStages) {
+            const option = document.createElement("option");
+            option.value = String(candidate.id);
+            option.textContent = candidate.nome;
+            nextSelect.append(option);
+        }
+        nextSelect.required = nextStages.length > 0;
+        document.querySelector("[data-staff-next-required]").hidden =
+            nextStages.length === 0;
+        nextCollaboratorField.hidden = nextStages.length === 0;
+        submit.textContent = nextStages.length
+            ? "Concluir e encaminhar"
+            : "Concluir etapa";
+        populateCollaboratorSelect(
+            nextCollaborator,
+            execution.colaboradores || [],
+            "Deixar por atribuir",
+        );
+        nextCollaborator.disabled = false;
+    } else if (action === "standby") {
+        title.textContent = "Colocar etapa em standby";
+        description.textContent = `Indica porque "${stage.nome}" vai ficar suspensa.`;
+        submit.textContent = "Guardar standby";
+    }
+
+    dialog.showModal();
+}
+
+function showStageDialogError(message) {
+    const error = document.querySelector("#staff-stage-dialog-error");
+    error.textContent = message;
+    error.hidden = false;
+}
+
+async function submitStageDialog(event) {
+    event.preventDefault();
+    const dialog = document.querySelector("#staff-stage-dialog");
+    const action = dialog.dataset.action;
+    const submit = document.querySelector("#staff-stage-dialog-submit");
+    const error = document.querySelector("#staff-stage-dialog-error");
+    const body = {};
+    let submitAction = action;
+
+    if (!stageDialogWork || !stageDialogExecution) {
+        showStageDialogError("Não foi possível identificar o trabalho selecionado.");
+        return;
+    }
+
+    if (action === "iniciar") {
+        const selectedStage = document.querySelector("#staff-stage-start-select").value;
+        if (!selectedStage) {
+            showStageDialogError("Seleciona uma etapa.");
             return;
         }
-        justification = justification.trim();
+        const [stageType, selectedId] = selectedStage.split(":");
+        if (selectedStage === "custom") {
+            const customName = document.querySelector("#staff-stage-custom-name").value.trim();
+            if (!customName) {
+                showStageDialogError("Indica o nome da etapa específica.");
+                return;
+            }
+            body.etapa_nome = customName;
+        } else if (stageType === "etapa") {
+            body.etapa_id = Number(selectedId);
+        } else if (stageType === "template") {
+            body.template_etapa_id = Number(selectedId);
+        } else {
+            showStageDialogError("Seleciona uma etapa disponível.");
+            return;
+        }
+
+        if (canManageWorks()) {
+            const collaboratorId = document.querySelector(
+                "#staff-stage-start-collaborator",
+            ).value;
+            if (!collaboratorId) {
+                showStageDialogError("Seleciona o colaborador responsável.");
+                return;
+            }
+            body.colaborador_id = Number(collaboratorId);
+            submitAction = "atribuir";
+        } else {
+            submitAction = "assumir";
+        }
+    } else if (action === "standby") {
+        const justification = document.querySelector(
+            "#staff-stage-justification",
+        ).value.trim();
         if (!justification) {
-            setNotice("É necessário indicar o motivo para colocar a etapa em standby.", true);
+            showStageDialogError("Indica o motivo para colocar a etapa em standby.");
             return;
         }
+        body.justificacao = justification;
+    } else if (action === "concluir") {
+        const nextSelect = document.querySelector("#staff-stage-next-select");
+        const nextStageId = nextSelect.value;
+        const nextCollaboratorId = document.querySelector(
+            "#staff-stage-next-collaborator",
+        ).value;
+        if (nextSelect.required && !nextStageId) {
+            showStageDialogError("Seleciona a próxima etapa.");
+            return;
+        }
+        if (nextStageId) {
+            body.etapa_seguinte_id = Number(nextStageId);
+            if (nextCollaboratorId) {
+                body.colaborador_seguinte_id = Number(nextCollaboratorId);
+            }
+        }
+    } else {
+        showStageDialogError("A ação da etapa não é válida.");
+        return;
+    }
+
+    if (stageDialogStage) {
+        body.etapa_id = Number(stageDialogStage.id);
+    }
+    submit.disabled = true;
+    error.hidden = true;
+    setNotice("A atualizar a etapa…");
+    try {
+        const result = await submitStageAction(stageDialogWork, {
+            acao: submitAction,
+            ...body,
+        });
+        dialog.close();
+        await loadPortal();
+        setNotice(result.detail || "Etapa atualizada.");
+    } catch (requestError) {
+        showStageDialogError(
+            requestError.message || "Não foi possível atualizar a etapa.",
+        );
+        setNotice("Não foi possível atualizar a etapa.", true);
+    } finally {
+        submit.disabled = false;
+    }
+}
+
+document.querySelector("#staff-stage-form").addEventListener("submit", submitStageDialog);
+document.querySelector("#staff-reopen-form").addEventListener("submit", submitStaffReopen);
+document.querySelector("#staff-reopen-cancel").addEventListener("click", () => {
+    document.querySelector("#staff-reopen-dialog").close();
+});
+document.querySelector("#staff-stage-dialog-cancel").addEventListener("click", () => {
+    document.querySelector("#staff-stage-dialog").close();
+});
+document.querySelector("#staff-stage-start-select").addEventListener("change", (event) => {
+    document.querySelector("#staff-stage-custom-name-field").hidden =
+        event.target.value !== "custom";
+});
+document.querySelector("#staff-stage-next-select").addEventListener("change", () => {
+    if (!document.querySelector("#staff-stage-next-select").value) {
+        document.querySelector("#staff-stage-next-collaborator").value = "";
+    }
+});
+document.querySelector("#staff-stage-dialog").addEventListener("close", () => {
+    stageDialogWork = null;
+    stageDialogExecution = null;
+    stageDialogStage = null;
+});
+
+async function submitStageAction(work, body) {
+    return apiRequest(`/api/v1/trabalhos/${work.id}/execucao/etapa/`, {
+        method: "POST",
+        body,
+    });
+}
+
+async function handleStageAction(work, execution, stage, action, button) {
+    if (action === "concluir" || action === "standby") {
+        openStageDialog(action, work, execution, stage);
+        return;
     }
     button.disabled = true;
     setNotice("A atualizar a etapa…");
     try {
-        const body = { acao: action, etapa_id: stage.id };
-        if (justification) {
-            body.justificacao = justification;
-        }
-        await apiRequest(`/api/v1/trabalhos/${workId}/execucao/etapa/`, {
-            method: "POST",
-            body,
+        const result = await submitStageAction(work, {
+            acao: action,
+            etapa_id: stage.id,
         });
         await loadPortal();
-        setNotice("Etapa atualizada.");
+        setNotice(result.detail || "Etapa atualizada.");
     } catch (error) {
         button.disabled = false;
         setNotice(error.message || "Não foi possível atualizar a etapa.", true);
@@ -225,14 +690,7 @@ function renderExecution(work, execution, target, readOnly = false) {
     );
     addSection(target, "Dados do trabalho", details);
 
-    const stages = makeElement("div", "staff-stage-list");
-    const stageList = execution.etapas || [];
-    if (stageList.length) {
-        stageList.forEach((stage) => stages.append(renderStage(stage, work.id, !readOnly)));
-    } else {
-        stages.append(makeElement("p", "portal-empty-state", "Ainda não existem etapas configuradas para este trabalho."));
-    }
-    addSection(target, "Etapas", stages);
+    target.append(renderStageManagement(work, execution, readOnly));
 
     const resources = makeElement("div", "staff-resource-grid");
     resources.append(
@@ -379,7 +837,7 @@ async function selectActiveWork(work, updateList = true) {
     try {
         const [detail, execution] = await Promise.all([
             apiRequest(`/api/v1/trabalhos/${work.id}/`),
-            apiRequest(`/api/v1/trabalhos/${work.id}/execucao/`),
+            apiRequest(`/api/v1/trabalhos/${work.id}/execucao/?include_activity=0`),
         ]);
         renderExecution(detail, execution, activeDetail);
         if (selectedNotesWorkId === work.id) {
@@ -397,27 +855,6 @@ async function selectActiveWork(work, updateList = true) {
     }
 }
 
-async function selectCompletedWork(work) {
-    selectedCompletedId = work.id;
-    renderWorkList(
-        completedList,
-        completedWorks,
-        selectedCompletedId,
-        selectCompletedWork,
-        "Ainda não existem trabalhos concluídos.",
-    );
-    completedDetail.replaceChildren(makeElement("p", "portal-empty-state", "A carregar detalhe do trabalho…"));
-    try {
-        const [detail, execution] = await Promise.all([
-            apiRequest(`/api/v1/trabalhos/${work.id}/`),
-            apiRequest(`/api/v1/trabalhos/${work.id}/execucao/`),
-        ]);
-        renderExecution(detail, execution, completedDetail, true);
-    } catch (error) {
-        completedDetail.replaceChildren(makeElement("p", "portal-notice-error", error.message || "Não foi possível carregar o histórico."));
-    }
-}
-
 async function selectNotesWork(work) {
     selectedNotesWorkId = work.id;
     renderWorkList(
@@ -429,11 +866,10 @@ async function selectNotesWork(work) {
     );
     notesDetail.replaceChildren(makeElement("p", "portal-empty-state", "A carregar notas…"));
     try {
-        const [detail, execution] = await Promise.all([
-            apiRequest(`/api/v1/trabalhos/${work.id}/`),
-            apiRequest(`/api/v1/trabalhos/${work.id}/execucao/`),
-        ]);
-        renderTeamNotes(detail, execution, notesDetail);
+        const execution = await apiRequest(
+            `/api/v1/trabalhos/${work.id}/execucao/?include_activity=0`,
+        );
+        renderTeamNotes(work, execution, notesDetail);
     } catch (error) {
         notesDetail.replaceChildren(makeElement("p", "portal-notice-error", error.message || "Não foi possível carregar as notas."));
     }
@@ -463,7 +899,14 @@ async function loadPortal() {
         document.querySelector("#staff-visible-count").textContent =
             `${activeWorks.length} ${activeWorks.length === 1 ? "trabalho visível" : "trabalhos visíveis"}`;
         renderWorkList(activeList, activeWorks, selectedWorkId, selectActiveWork, "Não existem trabalhos operacionais.");
-        renderWorkList(completedList, completedWorks, selectedCompletedId, selectCompletedWork, "Ainda não existem trabalhos concluídos.");
+        renderWorkList(
+            completedList,
+            completedWorks,
+            null,
+            null,
+            "Ainda não existem trabalhos concluídos.",
+            (work) => `/trabalhos/${encodeURIComponent(work.id)}/`,
+        );
         renderWorkList(notesWorkList, activeWorks, selectedNotesWorkId, selectNotesWork, "Não existem trabalhos operacionais.");
 
         if (selectedWorkId && activeWorks.some((work) => work.id === selectedWorkId)) {
@@ -473,8 +916,8 @@ async function loadPortal() {
         } else {
             activeDetail.replaceChildren(makeElement("p", "portal-empty-state", "Não existem trabalhos operacionais."));
         }
-        if (selectedCompletedId && completedWorks.some((work) => work.id === selectedCompletedId)) {
-            await selectCompletedWork(completedWorks.find((work) => work.id === selectedCompletedId));
+        if (["available", "completed", "notes"].includes(requestedView)) {
+            showView(requestedView);
         }
         if (selectedNotesWorkId && activeWorks.some((work) => work.id === selectedNotesWorkId)) {
             await selectNotesWork(activeWorks.find((work) => work.id === selectedNotesWorkId));

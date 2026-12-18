@@ -397,7 +397,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
                 ),
               const SizedBox(height: 12),
               const Text(
-                'O pedido será enviado ao laboratório para avaliação.',
+                'O pedido será enviado ao laboratório para processamento.',
                 style: TextStyle(color: AppColors.portalGold, fontSize: 12),
               ),
             ],
@@ -446,9 +446,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Pedido #${pedido.encomendaId} enviado para avaliação.',
-          ),
+          content: Text('Pedido #${pedido.encomendaId} enviado com sucesso.'),
         ),
       );
       Navigator.of(context)
@@ -543,7 +541,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
             const ClienteCabecalho(
               secao: 'NOVO PEDIDO',
               titulo: 'Dados clínicos',
-              subtitulo: 'Informação para avaliação pelo laboratório.',
+              subtitulo: 'Informação para processamento pelo laboratório.',
             ),
             Expanded(
               child: Form(

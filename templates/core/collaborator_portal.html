@@ -94,14 +94,12 @@
                 </article>
             </section>
 
-            <section class="staff-workspace" data-staff-view="completed" hidden>
+            <section class="staff-workspace staff-completed-workspace"
+                     data-staff-view="completed" hidden>
                 <div class="staff-work-list-card">
                     <div class="portal-card-heading"><div><h2>Trabalhos realizados</h2><p>Trabalhos concluídos em que participaste.</p></div></div>
                     <div class="staff-work-list" id="staff-completed-list"></div>
                 </div>
-                <article class="staff-work-detail" id="staff-completed-detail">
-                    <div class="portal-empty-state">Seleciona um trabalho realizado para consultar o respetivo histórico.</div>
-                </article>
             </section>
 
             <section class="staff-notes-view" data-staff-view="notes" hidden>
@@ -113,11 +111,94 @@
                     <div class="portal-empty-state">Seleciona um trabalho para consultar as notas internas.</div>
                 </article>
             </section>
+
+            <dialog class="execution-action-dialog" id="staff-stage-dialog"
+                    aria-labelledby="staff-stage-dialog-title">
+                <form id="staff-stage-form">
+                    <p class="eyebrow" id="staff-stage-dialog-eyebrow" hidden></p>
+                    <h2 id="staff-stage-dialog-title">Atualizar etapa</h2>
+                    <p id="staff-stage-dialog-description"></p>
+                    <div class="execution-dialog-fields" id="staff-stage-start-fields" hidden>
+                        <label class="execution-dialog-field">
+                            <span>Etapa a executar</span>
+                            <select id="staff-stage-start-select">
+                                <option value="">Seleciona uma etapa</option>
+                            </select>
+                        </label>
+                        <label class="execution-dialog-field is-full-width"
+                               id="staff-stage-custom-name-field" hidden>
+                            <span>Nome da etapa específica</span>
+                            <input id="staff-stage-custom-name" type="text" maxlength="150"
+                                   autocomplete="off" placeholder="Ex.: Acabamento personalizado">
+                        </label>
+                        <label class="execution-dialog-field"
+                               id="staff-stage-start-collaborator-field">
+                            <span>Responsável pela etapa</span>
+                            <select id="staff-stage-start-collaborator">
+                                <option value="">Seleciona um colaborador</option>
+                            </select>
+                        </label>
+                    </div>
+                    <label class="execution-dialog-field" id="staff-stage-justification-field" hidden>
+                        <span>Justificação do standby</span>
+                        <textarea id="staff-stage-justification" maxlength="2000"
+                                  placeholder="Indica o motivo da suspensão"></textarea>
+                    </label>
+                    <div class="execution-dialog-fields" id="staff-stage-next-fields" hidden>
+                        <label class="execution-dialog-field">
+                            <span>
+                                Próxima etapa
+                                <strong class="execution-required-indicator"
+                                        data-staff-next-required aria-hidden="true" hidden>*</strong>
+                            </span>
+                            <select id="staff-stage-next-select">
+                                <option value="">Selecionar próxima etapa</option>
+                            </select>
+                        </label>
+                        <label class="execution-dialog-field"
+                               id="staff-stage-next-collaborator-field">
+                            <span>Atribuir colaborador · opcional</span>
+                            <select id="staff-stage-next-collaborator" disabled>
+                                <option value="">Deixar por atribuir</option>
+                            </select>
+                        </label>
+                    </div>
+                    <p class="execution-dialog-error" id="staff-stage-dialog-error"
+                       role="alert" hidden></p>
+                    <div class="execution-dialog-actions">
+                        <button class="button-secondary" id="staff-stage-dialog-cancel"
+                                type="button">Cancelar</button>
+                        <button class="button-primary" id="staff-stage-dialog-submit"
+                                type="submit">Confirmar</button>
+                    </div>
+                </form>
+            </dialog>
+            <dialog class="execution-action-dialog" id="staff-reopen-dialog"
+                    aria-labelledby="staff-reopen-dialog-title">
+                <form id="staff-reopen-form">
+                    <p class="eyebrow">TRABALHO CONCLUÍDO</p>
+                    <h2 id="staff-reopen-dialog-title">Reabrir trabalho</h2>
+                    <p>As etapas concluídas serão mantidas. Indica a reparação ou o motivo da reabertura.</p>
+                    <label class="execution-dialog-field">
+                        <span>Reparação ou motivo</span>
+                        <textarea id="staff-reopen-reason" maxlength="2000" required
+                                  placeholder="Descreve a reparação ou o motivo da reabertura"></textarea>
+                    </label>
+                    <p class="execution-dialog-error" id="staff-reopen-error"
+                       role="alert" hidden></p>
+                    <div class="execution-dialog-actions">
+                        <button class="button-secondary" id="staff-reopen-cancel"
+                                type="button">Cancelar</button>
+                        <button class="button-primary" id="staff-reopen-submit"
+                                type="submit">Reabrir trabalho</button>
+                    </div>
+                </form>
+            </dialog>
         </div>
     </main>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{% static 'js/collaborator-portal.js' %}?v=20261203-0001"></script>
+<script type="module" src="{% static 'js/collaborator-portal.js' %}?v=20261217-0005"></script>
 {% endblock %}

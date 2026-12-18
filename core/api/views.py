@@ -106,6 +106,7 @@ from .serializers import (
     TemplateEtapaCreateSerializer,
     TemplateEtapaSerializer,
     TipoTrabalhoSerializer,
+    TrabalhoReabrirSerializer,
 )
 
 COLLABORATOR_HIDDEN_WORK_STATES = (
@@ -1066,6 +1067,11 @@ class TrabalhoViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = TrabalhoSerializer
     permission_classes = (HasLaboratoryProfile,)
 
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["client_facing"] = get_user_role(self.request.user) == CLIENT
+        return context
+
     def get_serializer_class(self):
         if connection.vendor == "postgresql":
             return TrabalhoDetalheViewSerializer
@@ -1163,15 +1169,30 @@ class TrabalhoRealizadosView(APIView):
 
 
 class TrabalhoReabrirView(APIView):
-    permission_classes = (HasDelegatedPermission,)
-    permission_code = GERIR_TRABALHOS
+    permission_classes = (IsLaboratoryStaff,)
     completed_states = ("concluido", "Concluído", "Entregue")
 
     def post(self, request, pk):
+        role = get_user_role(request.user)
+        if role == ADMINISTRATOR:
+            if not user_has_permission(request.user, GERIR_TRABALHOS):
+                raise PermissionDenied(
+                    "Só quem pode gerir trabalhos pode reabrir trabalhos."
+                )
+            work_queryset = Trabalho.objects.all()
+        else:
+            work_queryset = Trabalho.objects.filter(
+                pk__in=RegistoEtapa.objects.filter(
+                    colaborador_id=request.user.pk,
+                ).values_list("etapa_trabalho__trabalho_id", flat=True)
+            )
+
+        serializer = TrabalhoReabrirSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
         now = timezone.now()
         with transaction.atomic():
             work = get_object_or_404(
-                Trabalho.objects.select_for_update(),
+                work_queryset.select_for_update(),
                 pk=pk,
             )
             if work.estado not in self.completed_states:
@@ -1179,22 +1200,6 @@ class TrabalhoReabrirView(APIView):
                     {"detail": "Só é possível reabrir trabalhos concluídos ou entregues."}
                 )
 
-            next_order = (
-                EtapaTrabalho.objects.filter(trabalho=work).aggregate(
-                    highest_order=Max("ordem")
-                )["highest_order"]
-                or 0
-            ) + 1
-            stage = EtapaTrabalho.objects.create(
-                trabalho=work,
-                template_etapa=None,
-                nome="Reparação / manutenção",
-                ordem=next_order,
-                estado="pendente",
-                ativa=True,
-                criada_em=now,
-                atualizada_em=now,
-            )
             previous_state = work.estado
             work.estado = "em_progresso"
             work.data_finalizacao = None
@@ -1216,10 +1221,10 @@ class TrabalhoReabrirView(APIView):
                 entidade_id=work.pk,
                 acao="atualizar",
                 detalhes={
-                    "acao": "trabalho_reaberto_reparacao",
+                    "acao": "trabalho_reaberto",
                     "estado_anterior": previous_state,
                     "estado_novo": work.estado,
-                    "etapa": stage.nome,
+                    "justificacao": serializer.validated_data["justificacao"],
                 },
                 data_hora=now,
             )
@@ -1227,8 +1232,8 @@ class TrabalhoReabrirView(APIView):
         return Response(
             {
                 "trabalho_id": work.pk,
-                "etapa_id": stage.pk,
                 "estado": "Em Processamento",
+                "detail": "Trabalho reaberto.",
             }
         )
 
@@ -1410,6 +1415,7 @@ class TrabalhoExecucaoView(APIView):
                 "retomar": "Etapa retomada",
                 "standby": "Etapa em standby",
                 "cancelar": "Etapa reaberta",
+                "trabalho_reaberto": "Trabalho reaberto",
                 "trabalho_reaberto_reparacao": "Trabalho reaberto para reparação/manutenção",
                 "concluir": (
                     "Etapa concluída · próxima etapa indicada"
@@ -1422,8 +1428,10 @@ class TrabalhoExecucaoView(APIView):
 
             if action == "pedido_cliente_criado":
                 detail_parts.append("Estado: Em Avaliação")
-            elif action == "trabalho_reaberto_reparacao":
-                if details.get("etapa"):
+            elif action in ("trabalho_reaberto", "trabalho_reaberto_reparacao"):
+                if details.get("justificacao"):
+                    detail_parts.append(str(details["justificacao"]))
+                elif details.get("etapa"):
                     detail_parts.append(f"Etapa criada: {details['etapa']}")
             elif audit.entidade == "etapa_trabalho":
                 previous_state = details.get("estado_anterior")
@@ -1587,15 +1595,23 @@ class TrabalhoExecucaoView(APIView):
             .select_related("enviado_por")
             .order_by("-enviado_em", "-pk")
         )
-        encomenda = Encomenda.objects.select_related(
-            "aceite_por",
-            "criada_por",
-        ).get(pk=trabalho.encomenda_id)
-        auditorias = list(
-            Auditoria.objects.filter(trabalho=trabalho)
-            .select_related("utilizador")
-            .order_by("data_hora", "pk")
-        )
+        atividade = []
+        if request.query_params.get("include_activity") != "0":
+            encomenda = Encomenda.objects.select_related(
+                "aceite_por",
+                "criada_por",
+            ).get(pk=trabalho.encomenda_id)
+            auditorias = list(
+                Auditoria.objects.filter(trabalho=trabalho)
+                .select_related("utilizador")
+                .order_by("data_hora", "pk")
+            )
+            atividade = self.serialize_activity(
+                encomenda,
+                auditorias,
+                notas,
+                ficheiros,
+            )
         return Response(
             {
                 "estado_trabalho": trabalho.estado,
@@ -1638,12 +1654,7 @@ class TrabalhoExecucaoView(APIView):
                     }
                     for registo in reversed(registos)
                 ],
-                "atividade": self.serialize_activity(
-                    encomenda,
-                    auditorias,
-                    notas,
-                    ficheiros,
-                ),
+                "atividade": atividade,
                 "notas": [
                     {
                         "id": nota.pk,
@@ -1916,6 +1927,36 @@ class TrabalhoExecucaoEtapaView(APIView):
             {"colaborador_id": collaborator.pk},
         )
 
+    def ensure_template_stages(self, work, stages, now):
+        used_template_ids = {
+            stage.template_etapa_id
+            for stage in stages
+            if stage.template_etapa_id is not None
+        }
+        next_order = max((stage.ordem for stage in stages), default=0)
+        templates = (
+            TemplateEtapa.objects.filter(
+                tipo_trabalho_id=work.tipo_trabalho_id,
+                ativa=True,
+            )
+            .exclude(pk__in=used_template_ids)
+            .order_by("ordem", "pk")
+        )
+        for template in templates:
+            next_order += 1
+            stages.append(
+                EtapaTrabalho.objects.create(
+                    trabalho=work,
+                    template_etapa=template,
+                    nome=template.nome_etapa,
+                    ordem=next_order,
+                    estado="pendente",
+                    ativa=True,
+                    criada_em=now,
+                    atualizada_em=now,
+                )
+            )
+
     def sync_work_state(self, work, stages, now, standby_justification=None):
         active_stages = [stage for stage in stages if stage.ativa]
         if any(stage.estado == "em_progresso" for stage in active_stages):
@@ -1981,6 +2022,7 @@ class TrabalhoExecucaoEtapaView(APIView):
                 .order_by("ordem", "pk")
             )
             now = timezone.now()
+            self.ensure_template_stages(work, stages, now)
             stage = None
             if action in ("atribuir", "assumir") and data.get("etapa_nome"):
                 if not user_has_permission(request.user, GERIR_TRABALHOS):
@@ -2159,9 +2201,10 @@ class TrabalhoExecucaoEtapaView(APIView):
                         raise ValidationError(
                             {"etapa_seguinte_id": "Seleciona outra etapa em aberto."}
                         )
-                    next_collaborator = self.get_collaborator(
-                        data["colaborador_seguinte_id"]
-                    )
+                    if data.get("colaborador_seguinte_id") is not None:
+                        next_collaborator = self.get_collaborator(
+                            data["colaborador_seguinte_id"]
+                        )
 
                 if active_record is not None:
                     active_record.resultado = "concluido"
@@ -2170,7 +2213,7 @@ class TrabalhoExecucaoEtapaView(APIView):
                 stage.estado = "concluida"
                 stage.atualizada_em = now
                 stage.save(update_fields=("estado", "atualizada_em"))
-                if next_stage is not None:
+                if next_stage is not None and next_collaborator is not None:
                     self.assign_stage(
                         work,
                         next_stage,
