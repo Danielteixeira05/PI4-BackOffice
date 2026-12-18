@@ -822,6 +822,8 @@ class TrabalhoSerializer(TrabalhoDentesSerializerMixin, serializers.ModelSeriali
             trabalho.encomenda.estado in ("pendente", "Em Avaliação")
             and trabalho.encomenda.data_aceitacao is None
         ):
+            if self.context.get("client_facing"):
+                return "Em Processamento"
             return "Em Avaliação"
         return {
             "pendente": "Por Iniciar",
@@ -865,6 +867,11 @@ class TrabalhoDetalheViewSerializer(
         read_only_fields = fields
 
     def get_estado(self, trabalho):
+        if (
+            self.context.get("client_facing")
+            and trabalho.estado == "Em Avaliação"
+        ):
+            return "Em Processamento"
         return {
             "pendente": "Por Iniciar",
             "em_progresso": "Em Processamento",

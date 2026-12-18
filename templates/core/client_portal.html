@@ -49,7 +49,7 @@
                         <path d="M9 3.5h6M9 8h6M9 12h6M9 16h4"></path>
                     </svg>
                     <span>Os meus pedidos</span>
-                    <span class="portal-nav-count" id="client-pending-count" hidden>0</span>
+                    <span class="portal-nav-count" id="client-active-count" hidden>0</span>
                 </button>
                 <button type="button" class="sidebar-link" data-client-view-button="messages">
                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -124,7 +124,7 @@
             </section>
 
             <section class="client-view" data-client-view="new-order" hidden>
-                <div class="client-page-intro"><p class="portal-kicker">PEDIDO DE TRABALHO</p><h2>Criar novo pedido</h2><p>O pedido ficará “Em Avaliação” até ser analisado pelo laboratório.</p></div>
+                <div class="client-page-intro"><p class="portal-kicker">PEDIDO DE TRABALHO</p><h2>Criar novo pedido</h2><p>O pedido será encaminhado para processamento pelo laboratório.</p></div>
                 <form class="client-order-creation-form" id="client-order-form">
                     <section class="creation-section" aria-labelledby="client-identification-heading">
                         <div class="creation-section-heading">
@@ -307,5 +307,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{% static 'js/client-portal.js' %}?v=20261217-0001"></script>
+<script type="module" src="{% static 'js/client-portal.js' %}?v=20261218-0001"></script>
 {% endblock %}

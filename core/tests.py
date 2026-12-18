@@ -192,6 +192,8 @@ class DashboardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Receção de trabalhos")
         self.assertContains(response, "/static/js/admin-reception.js")
+        self.assertContains(response, 'id="reception-details-dialog"')
+        self.assertContains(response, 'id="reception-details-list"')
         self.assertContains(response, 'href="/rececao-trabalhos/"')
 
     def test_admin_work_history_page_loads(self):
@@ -2840,9 +2842,13 @@ class WorkAccessApiTests(TransactionTestCase):
         self.api.force_authenticate(user=self.client_one.utilizador)
         client_works = self.api.get("/api/v1/trabalhos/")
         client_work = next(item for item in client_works.data if item["id"] == work.pk)
-        self.assertEqual(client_work["estado"], "Em Avaliação")
+        self.assertEqual(client_work["estado"], "Em Processamento")
 
         self.api.force_authenticate(user=self.admin)
+        admin_works = self.api.get("/api/v1/trabalhos/")
+        admin_work = next(item for item in admin_works.data if item["id"] == work.pk)
+        self.assertEqual(admin_work["estado"], "Em Avaliação")
+
         reception_response = self.api.get("/api/v1/encomendas/rececao/")
         self.assertEqual(reception_response.status_code, 200)
         reception_work = next(

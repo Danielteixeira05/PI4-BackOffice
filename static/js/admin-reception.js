@@ -6,6 +6,8 @@ const receptionRows = document.querySelector("#reception-rows");
 const searchInput = document.querySelector("#reception-search");
 const statusMessage = document.querySelector("#reception-status");
 const refreshButton = document.querySelector("#refresh-reception");
+const detailsDialog = document.querySelector("#reception-details-dialog");
+const detailsList = document.querySelector("#reception-details-list");
 let orders = [];
 
 document.querySelector("#logout-button").addEventListener("click", () => {
@@ -64,24 +66,12 @@ function renderOrders() {
         row.append(stateCell);
 
         const detailsCell = document.createElement("td");
-        const details = document.createElement("details");
-        const summary = document.createElement("summary");
-        summary.textContent = "Ver pedido";
-        details.append(summary);
-        const detailsText = [
-            `Natureza: ${order.natureza || "Não indicada"}`,
-            `Cor: ${order.cor || "Não indicada"}`,
-            `Dentes: ${(order.dentes || []).join(", ") || "Não indicados"}`,
-            `Próxima consulta: ${formatDate(order.data_proxima_consulta, "Sem data")}`,
-            `Prazo de entrega: ${formatDate(order.data_limite, "Sem prazo")}`,
-            `Observações: ${order.observacoes || "Sem observações"}`,
-        ];
-        detailsText.forEach((text) => {
-            const detail = document.createElement("p");
-            detail.textContent = text;
-            details.append(detail);
-        });
-        detailsCell.append(details);
+        const detailsButton = document.createElement("button");
+        detailsButton.className = "btn btn-outline-gold btn-sm";
+        detailsButton.type = "button";
+        detailsButton.textContent = "Ver pedido";
+        detailsButton.addEventListener("click", () => openOrderDetails(order));
+        detailsCell.append(detailsButton);
         row.append(detailsCell);
 
         const actionCell = document.createElement("td");
@@ -98,6 +88,36 @@ function renderOrders() {
         row.append(actionCell);
         receptionRows.append(row);
     }
+}
+
+function openOrderDetails(order) {
+    const details = [
+        ["Pedido", `#${order.id}`],
+        ["Paciente", order.paciente_nome || "Não indicado"],
+        ["Clínica", order.cliente_nome || "Não indicada"],
+        ["Tipo de trabalho", order.tipo_trabalho || "Não indicado"],
+        ["Materiais", (order.materiais || []).join(", ") || "Não indicados"],
+        ["Data de receção", formatDate(order.data_criacao?.slice(0, 10), "Sem registo")],
+        ["Estado", order.estado || "Sem estado"],
+        ["Natureza", order.natureza || "Não indicada"],
+        ["Cor", order.cor || "Não indicada"],
+        ["Dentes", (order.dentes || []).join(", ") || "Não indicados"],
+        ["Próxima consulta", formatDate(order.data_proxima_consulta, "Sem data")],
+        ["Prazo de entrega", formatDate(order.data_limite, "Sem prazo")],
+        ["Observações", order.observacoes || "Sem observações"],
+    ];
+    detailsList.replaceChildren();
+    details.forEach(([label, value]) => {
+        const item = document.createElement("div");
+        const term = document.createElement("dt");
+        const description = document.createElement("dd");
+        term.textContent = label;
+        description.textContent = value;
+        item.append(term, description);
+        detailsList.append(item);
+    });
+    document.querySelector("#reception-details-title").textContent = `Detalhes do pedido #${order.id}`;
+    detailsDialog.showModal();
 }
 
 async function acceptOrder(order, button) {
@@ -152,5 +172,6 @@ async function loadReception() {
 
 searchInput.addEventListener("input", renderOrders);
 refreshButton.addEventListener("click", loadReception);
+document.querySelector("#reception-details-close").addEventListener("click", () => detailsDialog.close());
 
 loadReception();

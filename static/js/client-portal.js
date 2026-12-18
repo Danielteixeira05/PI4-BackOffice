@@ -273,10 +273,9 @@ function updateStats() {
     document.querySelector("#client-processing-total").textContent = String(processingWorks.length);
     document.querySelector("#client-message-total").textContent = String(unread.length).padStart(2, "0");
 
-    const pending = works.filter((work) => work.estado === "Em Avaliação").length;
-    const pendingBadge = document.querySelector("#client-pending-count");
-    pendingBadge.hidden = pending === 0;
-    pendingBadge.textContent = String(pending);
+    const activeCountBadge = document.querySelector("#client-active-count");
+    activeCountBadge.hidden = activeWorks.length === 0;
+    activeCountBadge.textContent = String(activeWorks.length);
     const unreadBadge = document.querySelector("#client-unread-count");
     unreadBadge.hidden = unread.length === 0;
     unreadBadge.textContent = String(unread.length);
@@ -639,7 +638,7 @@ async function submitOrder(event) {
         });
         await loadPortalData();
         showView("orders");
-        setNotice("Pedido enviado e registado como “Em Avaliação”.");
+        setNotice("Pedido enviado com sucesso. Está agora em processamento.");
     } catch (error) {
         setNotice(error.message || "Não foi possível enviar o pedido.", true);
     } finally {

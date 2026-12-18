@@ -1645,6 +1645,11 @@ a.metric-card[aria-disabled="true"] {
     border: 1px solid transparent;
     border-radius: 0.35rem;
     background: var(--panel-raised);
+    transition: background-color 140ms ease;
+}
+
+.priority-item:hover {
+    background: var(--panel-soft);
 }
 
 .priority-urgent {
@@ -1741,10 +1746,70 @@ a.metric-card[aria-disabled="true"] {
     padding: 0.85rem 0.9rem;
     font-size: 0.73rem;
     vertical-align: middle;
+    transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.work-table tbody tr:hover > td:not(.table-placeholder) {
+    --bs-table-bg-state: var(--panel-soft);
 }
 
 .admin-work-table {
     min-width: 62rem;
+}
+
+.admin-work-table .btn-outline-gold {
+    --bs-btn-color: var(--gold-bright);
+    --bs-btn-border-color: var(--gold);
+    --bs-btn-hover-color: #171512;
+    --bs-btn-hover-bg: var(--gold-bright);
+    --bs-btn-hover-border-color: var(--gold-bright);
+    --bs-btn-active-color: #171512;
+    --bs-btn-active-bg: var(--gold);
+    --bs-btn-active-border-color: var(--gold);
+}
+
+.execution-action-dialog.reception-details-dialog {
+    width: min(42rem, calc(100vw - 2rem));
+    max-height: min(85vh, 48rem);
+    overflow-y: auto;
+}
+
+.reception-details-content {
+    display: grid;
+    gap: 0.85rem;
+}
+
+.reception-details-content .eyebrow,
+.reception-details-content h2 {
+    margin: 0;
+}
+
+.reception-details-content h2 {
+    font-size: 1rem;
+}
+
+.reception-details-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 1rem;
+    margin: 0;
+}
+
+.reception-details-list div {
+    min-width: 0;
+}
+
+.reception-details-list dt {
+    color: var(--muted);
+    font-size: 0.65rem;
+}
+
+.reception-details-list dd {
+    margin: 0.2rem 0 0;
+    color: var(--text-soft);
+    font-size: 0.72rem;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
 }
 
 .work-toolbar {
@@ -3363,6 +3428,11 @@ a.metric-card[aria-disabled="true"] {
     border: 1px solid var(--line);
     border-radius: 0.55rem;
     background: var(--panel-raised);
+    transition: background-color 140ms ease;
+}
+
+.flow-kanban-card:hover {
+    background: var(--panel-soft);
 }
 
 .flow-kanban-code {
@@ -3627,6 +3697,12 @@ a.metric-card[aria-disabled="true"] {
     border: 1px solid var(--line);
     border-radius: 0.4rem;
     background: var(--panel-raised);
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.notification-card:hover {
+    border-color: var(--line-strong);
+    background: var(--panel-soft);
 }
 
 .notification-card.unread {
@@ -3634,6 +3710,12 @@ a.metric-card[aria-disabled="true"] {
     background:
         linear-gradient(90deg, rgb(211 177 91 / 7%), transparent 48%),
         var(--panel-raised);
+}
+
+.notification-card.unread:hover {
+    background:
+        linear-gradient(90deg, rgb(211 177 91 / 7%), transparent 48%),
+        var(--panel-soft);
 }
 
 .notification-main {
@@ -3979,6 +4061,11 @@ a.metric-card[aria-disabled="true"] {
     padding: 0.55rem 0.65rem;
     border-bottom: 1px solid var(--line);
     background: transparent;
+    transition: background-color 140ms ease;
+}
+
+.stage-card:hover {
+    background: var(--panel-soft);
 }
 
 .stage-step-number {
@@ -5668,7 +5755,7 @@ a.portal-stat-banner:focus-visible {
 .staff-work-list-item:hover,
 .staff-work-list-item.selected {
     border-left-color: var(--portal-gold);
-    background: rgb(215 180 63 / 7%);
+    background: var(--portal-panel-raised);
 }
 
 .staff-work-list-copy {
@@ -6787,7 +6874,7 @@ body.clients-admin-page .dashboard-content {
 .client-registry-item[aria-pressed="true"],
 .client-patient-button[aria-pressed="true"] {
     border-left-color: var(--gold);
-    background: rgb(211 177 91 / 5%);
+    background: var(--panel-soft);
 }
 
 .client-avatar {
@@ -7707,7 +7794,7 @@ body.clients-admin-page .dashboard-content {
 
 .capability-card:hover {
     border-color: rgb(211 177 91 / 55%);
-    background: rgb(211 177 91 / 4%);
+    background: var(--panel-soft);
 }
 
 .capability-card:has(input:checked) {

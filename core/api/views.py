@@ -1067,6 +1067,11 @@ class TrabalhoViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = TrabalhoSerializer
     permission_classes = (HasLaboratoryProfile,)
 
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["client_facing"] = get_user_role(self.request.user) == CLIENT
+        return context
+
     def get_serializer_class(self):
         if connection.vendor == "postgresql":
             return TrabalhoDetalheViewSerializer
