@@ -45,19 +45,6 @@ class PerfilScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Topo institucional
-                Center(
-                  child: Text(
-                    'ESTGV  •  TECNOLOGIAS E DESIGN DE MULTIMÉDIA — PI4',
-                    style: TextStyle(
-                      color: AppColors.creamBeige.withValues(alpha: 0.45),
-                      fontSize: 9,
-                      letterSpacing: 1.1,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
                 // Barra de cabeçalho
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,

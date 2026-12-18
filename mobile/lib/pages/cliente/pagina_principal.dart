@@ -69,9 +69,7 @@ class _PortalClinicaPageState extends State<PortalClinicaPage> {
 
   static bool _estadoFinal(String estado) {
     final normalized = estado.toLowerCase();
-    return normalized.contains('conclu') ||
-        normalized.contains('entreg') ||
-        normalized.contains('cancel');
+    return normalized.contains('conclu') || normalized.contains('cancel');
   }
 
   void _abrirPerfil() {
@@ -123,13 +121,109 @@ class _PortalClinicaPageState extends State<PortalClinicaPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ClienteCabecalhoPortal(
-                  nomeCliente: _nomeCliente,
-                  notificacoesPorLer: _notificacoesPorLer,
-                  padding: EdgeInsets.zero,
-                  onAbrirNotificacoes: () =>
-                      _abrirRotaCliente(AppRouteNames.clientNotificacoesPath),
-                  onTerminarSessao: _terminarSessao,
+                // Top bar: Logo + Badge role + Sino + Logout
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: AppColors.portalSurfaceDark,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.portalBorderSubtle),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(9),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Image.asset(
+                            'assets/images/LOGOTIPO PRÓTESE DENTÁRIA ICONE SEM FUNDO.png',
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.portalRoleBackground,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: AppColors.portalCyan.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: const Text(
+                          'MÉDICA DENTISTA',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: AppColors.portalCyan,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _IconActionButton(
+                      icon: Icons.notifications_none,
+                      showDot: _notificacoesPorLer > 0,
+                      onTap: () => _abrirRotaCliente(
+                        AppRouteNames.clientNotificacoesPath,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _IconActionButton(
+                      icon: Icons.logout,
+                      onTap: _terminarSessao,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                // Barra de sessão autorizada
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.portalSurfaceDark,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.portalBorderFaint),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.lock_outline,
+                        size: 15,
+                        color: AppColors.portalTextMuted,
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'Sessão autorizada',
+                        style: TextStyle(
+                          color: AppColors.portalTextMuted,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        _nomeCliente,
+                        style: const TextStyle(
+                          color: AppColors.portalTextPrimary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 22),
 
@@ -206,49 +300,37 @@ class _PortalClinicaPageState extends State<PortalClinicaPage> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: InkWell(
-                          onTap: () => Navigator.of(context).pushNamed(
-                            AppRouteNames.clientPedidosPath,
-                            arguments: 'active',
-                          ),
-                          borderRadius: BorderRadius.circular(12),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'PEDIDOS EM PROCESSAMENTO',
-                                  style: TextStyle(
-                                    color: AppColors.portalGold,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 1.1,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  _aCarregar
-                                      ? '…'
-                                      : '${_trabalhosAtivos.length}',
-                                  style: const TextStyle(
-                                    color: AppColors.portalGold,
-                                    fontSize: 42,
-                                    fontWeight: FontWeight.bold,
-                                    height: 1.0,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                const Text(
-                                  'Ver pedidos ativos',
-                                  style: TextStyle(
-                                    color: AppColors.portalTextMuted,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'PEDIDOS EM PROCESSAMENTO',
+                              style: TextStyle(
+                                color: AppColors.portalGold,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.1,
+                              ),
                             ),
-                          ),
+                            const SizedBox(height: 8),
+                            Text(
+                              _aCarregar ? '…' : '${_trabalhosAtivos.length}',
+                              style: const TextStyle(
+                                color: AppColors.portalGold,
+                                fontSize: 42,
+                                fontWeight: FontWeight.bold,
+                                height: 1.0,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Modo simplificado para acompanhamento',
+                              style: TextStyle(
+                                color: AppColors.portalTextMuted,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -389,7 +471,8 @@ class _PortalClinicaPageState extends State<PortalClinicaPage> {
         ),
       ),
 
-      bottomNavigationBar: ClienteNavegacaoInferior(
+      // Barra inferior limpa com 5 itens alinhados na mesma linha
+      bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) {
           switch (index) {
@@ -407,6 +490,94 @@ class _PortalClinicaPageState extends State<PortalClinicaPage> {
               setState(() => _currentIndex = index);
           }
         },
+        type: BottomNavigationBarType.fixed,
+        backgroundColor: AppColors.portalSurfaceDark,
+        selectedItemColor: AppColors.portalGold,
+        unselectedItemColor: AppColors.portalTextMuted,
+        selectedFontSize: 11,
+        unselectedFontSize: 11,
+        items: [
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.home_outlined),
+            activeIcon: Icon(Icons.home),
+            label: 'Início',
+          ),
+          BottomNavigationBarItem(
+            icon: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.portalGold,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.add,
+                color: AppColors.portalTextOnAccent,
+                size: 20,
+              ),
+            ),
+            label: 'Novo',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.receipt_long_outlined),
+            label: 'Pedidos',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.notifications_none),
+            label: 'Notificações',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.person_outline),
+            label: 'Perfil',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _IconActionButton extends StatelessWidget {
+  final IconData icon;
+  final bool showDot;
+  final VoidCallback onTap;
+
+  const _IconActionButton({
+    required this.icon,
+    this.showDot = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AppColors.portalSurfaceDark,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.portalBorderLight),
+            ),
+            child: Icon(icon, color: AppColors.portalTextSecondary, size: 20),
+          ),
+          if (showDot)
+            Positioned(
+              top: 6,
+              right: 7,
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: AppColors.portalCyan,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

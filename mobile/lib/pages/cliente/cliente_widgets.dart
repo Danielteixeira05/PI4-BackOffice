@@ -115,7 +115,7 @@ class EtiquetaEstado extends StatelessWidget {
   }
 }
 
-/// Cabeçalho dos ecrãs do cliente: faixa ESTGV, botão voltar e títulos.
+/// Cabeçalho dos ecrãs do cliente: botão voltar e títulos.
 class ClienteCabecalho extends StatelessWidget {
   const ClienteCabecalho({
     super.key,
@@ -135,17 +135,6 @@ class ClienteCabecalho extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Center(
-            child: Text(
-              'ESTGV • TECNOLOGIAS E DESIGN DE MULTIMÉDIA — PI4',
-              style: TextStyle(
-                color: AppColors.portalTextMuted,
-                fontSize: 10,
-                letterSpacing: 1.2,
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
           Row(
             children: [
               InkWell(

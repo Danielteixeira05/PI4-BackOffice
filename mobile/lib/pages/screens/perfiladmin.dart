@@ -144,21 +144,6 @@ class _PerfilAdminPageState extends State<PerfilAdminPage> {
       ),
       child: Column(
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            color: const Color(0xFF121214),
-            child: const Text(
-              'ESTGV  •  TECNOLOGIAS E DESIGN DE MULTIMÉDIA — PI4',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: textGrey,
-                fontSize: 9,
-                letterSpacing: 1.2,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Row(
