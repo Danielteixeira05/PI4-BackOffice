@@ -2,12 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 
-// =============================================================================
-// Componentes partilhados pelos ecrãs do cliente (pedidos, detalhe,
-// notificações e novo pedido). Ficam aqui para não repetir código.
-// =============================================================================
-
-/// Meses abreviados, como no protótipo Figma (formato pt-PT).
 const _meses = [
   'jan.',
   'fev.',
@@ -23,7 +17,6 @@ const _meses = [
   'dez.',
 ];
 
-/// Formata uma data como no Figma: "15 out. 2026" (ou "Por definir").
 String formatarData(DateTime? data) {
   if (data == null) {
     return 'Por definir';
@@ -33,8 +26,6 @@ String formatarData(DateTime? data) {
   return '$dia ${_meses[local.month - 1]} ${local.year}';
 }
 
-/// Formata uma data com hora: dd/mm/aaaa, hh:mm (como no Figma,
-/// que usa toLocaleString("pt-PT") nas notificações).
 String formatarDataHora(DateTime? data) {
   if (data == null) {
     return '—';
@@ -53,7 +44,6 @@ class EstadoInfo {
   final String texto;
   final Color cor;
 
-  /// true quando a produção já terminou (Concluído / Entregue).
   bool get terminado => cor == AppColors.greenOnline;
 
   factory EstadoInfo.de(String estado) {
@@ -84,7 +74,6 @@ class EstadoInfo {
   }
 }
 
-/// Etiqueta colorida com o estado do trabalho.
 class EtiquetaEstado extends StatelessWidget {
   const EtiquetaEstado({super.key, required this.estado});
 
@@ -115,7 +104,6 @@ class EtiquetaEstado extends StatelessWidget {
   }
 }
 
-/// Cabeçalho dos ecrãs do cliente: botão voltar e títulos.
 class ClienteCabecalho extends StatelessWidget {
   const ClienteCabecalho({
     super.key,

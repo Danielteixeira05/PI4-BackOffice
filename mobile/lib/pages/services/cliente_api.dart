@@ -7,7 +7,6 @@ import 'package:http/http.dart' as http;
 
 import 'auth_api.dart';
 
-/// Converte um valor vindo do JSON numa data (ou null se vier vazio/inválido).
 DateTime? _lerData(Object? valor) {
   if (valor is! String || valor.isEmpty) {
     return null;
@@ -15,8 +14,6 @@ DateTime? _lerData(Object? valor) {
   return DateTime.tryParse(valor);
 }
 
-/// Lê um inteiro que pode vir como int ou como texto (ex.: "12").
-/// Se vier um objeto (ex.: {"id": 12, ...}), usa o seu "id".
 int? _lerInteiro(Object? valor) {
   if (valor is int) {
     return valor;
@@ -30,9 +27,6 @@ int? _lerInteiro(Object? valor) {
   return null;
 }
 
-/// Lê um texto sem rebentar se a API mandar outro tipo.
-/// Um `json['x'] as String?` lançaria TypeError se viesse um número;
-/// aqui números passam a texto e tudo o resto (null, listas…) fica null.
 String? _lerTexto(Object? valor) {
   if (valor is String) {
     return valor.trim().isEmpty ? null : valor;
@@ -100,10 +94,6 @@ String? _lerMedicoResponsavel(String? observacoes) {
   return null;
 }
 
-/// Um trabalho (pedido) do cliente, tal como devolvido por GET trabalhos/.
-///
-/// Nota: o campo `data_limite` vem da API mas NÃO é guardado no modelo,
-/// porque é uma data interna do laboratório que o cliente não deve ver.
 class Trabalho {
   const Trabalho({
     required this.id,
@@ -274,11 +264,8 @@ class Notificacao {
   final DateTime? criadaEm;
   final DateTime? lidaEm;
 
-  /// Uma notificação está lida quando a API já tem data em `lida_em`.
   bool get lida => lidaEm != null;
 
-  /// Devolve uma cópia desta notificação marcada como lida agora.
-  /// Usado para atualizar o ecrã sem voltar a pedir a lista à API.
   Notificacao marcadaComoLida() {
     return Notificacao(
       id: id,
@@ -433,10 +420,6 @@ class AnexoPedido {
   final Uint8List bytes;
 }
 
-/// Serviço que fala com os endpoints do cliente na API Django.
-///
-/// Segue o mesmo padrão do [AuthApi]: mesmo URL base (API_BASE_URL),
-/// timeouts adequados ao pedido e erros lançados como [AuthApiException].
 class ClienteApi {
   ClienteApi({http.Client? client, Uri? baseUri})
     : _client = client ?? http.Client(),
@@ -543,11 +526,6 @@ class ClienteApi {
     return PedidoCriado.fromJson(_lerObjeto(response));
   }
 
-  // ---------------------------------------------------------------------------
-  // Métodos públicos
-  // ---------------------------------------------------------------------------
-
-  /// GET trabalhos/ — todos os trabalhos do cliente autenticado.
   Future<List<Trabalho>> listarTrabalhos() async {
     final itens = await _obterLista(_endpoint('trabalhos/'));
     return itens.map(Trabalho.fromJson).toList();
@@ -561,7 +539,6 @@ class ClienteApi {
     return Trabalho.fromJson(_lerObjeto(response));
   }
 
-  /// GET trabalhos/{id}/partilhado/ — conteúdo disponibilizado pela clínica.
   Future<ConteudoPartilhado> obterConteudoPartilhado(int trabalhoId) async {
     final response = await _send(
       _client.get(
@@ -613,7 +590,6 @@ class ClienteApi {
     _verificarEstado(response);
   }
 
-  /// Transfere um ficheiro partilhado, autenticando o cliente proprietário.
   Future<Uint8List> transferirFicheiro(int trabalhoId, int ficheiroId) async {
     final response = await _send(
       _client.get(
@@ -639,10 +615,6 @@ class ClienteApi {
     _verificarEstado(response);
   }
 
-  // ---------------------------------------------------------------------------
-  // Auxiliares internos
-  // ---------------------------------------------------------------------------
-
   Uri _endpoint(String path) => _baseUri.resolve(path);
 
   /// Cabeçalhos com o token da sessão (`Authorization: Bearer <token>`).
@@ -659,10 +631,6 @@ class ClienteApi {
     };
   }
 
-  /// Lê uma lista da API. Aceita os dois formatos possíveis:
-  /// - lista simples: `[ {...}, {...} ]`
-  /// - paginada (Django REST): `{"results": [...], "next": "url"}`
-  /// Se for paginada, segue o `next` até ler todas as páginas.
   Future<List<Map<String, dynamic>>> _obterLista(Uri primeiraPagina) async {
     final resultado = <Map<String, dynamic>>[];
     Uri? pagina = primeiraPagina;
@@ -712,8 +680,6 @@ class ClienteApi {
         'Não foi possível contactar a API. Confirma se o backend está ativo.',
       );
     } on Exception {
-      // Qualquer outra falha de rede também chega ao ecrã como mensagem
-      // clara (com "Tentar de novo"), em vez de uma exceção por apanhar.
       throw const AuthApiException(
         'Ocorreu um erro inesperado ao contactar a API.',
       );
@@ -767,7 +733,6 @@ class ClienteApi {
             _lerMensagemErro(decoded['detail']) ?? _lerMensagemErro(decoded);
       }
     } on FormatException {
-      // Corpo não é JSON — usa a mensagem genérica.
     }
     throw AuthApiException(detail ?? 'A API recusou o pedido ($status).');
   }

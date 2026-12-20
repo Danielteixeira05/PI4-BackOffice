@@ -7,14 +7,9 @@ import '../services/trabalho_estado_filtro.dart';
 import '../theme/app_colors.dart';
 import 'cliente_widgets.dart';
 
-/// Ecrã "Os meus Pedidos": lista dos trabalhos do cliente autenticado.
-///
-/// Tem 4 estados possíveis: a carregar, erro, lista vazia e lista com dados.
-/// Puxar a lista para baixo volta a pedir os dados à API.
 class OsMeusPedidosPage extends StatefulWidget {
   const OsMeusPedidosPage({super.key, this.clienteApi, this.filtroInicial});
 
-  /// Permite injetar outra instância (útil em testes).
   final ClienteApi? clienteApi;
   final String? filtroInicial;
 
@@ -88,16 +83,12 @@ class _OsMeusPedidosPageState extends State<OsMeusPedidosPage> {
               TrabalhoEstadoFiltro.corresponde(_filtro, trabalho.estado),
         )
         .toList();
-    // 1) A carregar (só na primeira vez; no "puxar para atualizar" a lista
-    //    antiga fica visível e aparece o indicador do RefreshIndicator).
     if (_aCarregar && _trabalhos.isEmpty && _erro == null) {
       return const Center(
         child: CircularProgressIndicator(color: AppColors.portalGold),
       );
     }
 
-    // O RefreshIndicator precisa sempre de uma lista que faça scroll,
-    // por isso até os estados de erro e vazio estão dentro de um ListView.
     return RefreshIndicator(
       color: AppColors.portalGold,
       backgroundColor: AppColors.portalSurfaceDark,
@@ -175,7 +166,6 @@ class _OsMeusPedidosPageState extends State<OsMeusPedidosPage> {
   }
 }
 
-/// Cartão de um pedido na lista (mesmo visual da página principal).
 class _PedidoCard extends StatelessWidget {
   const _PedidoCard({required this.trabalho, required this.onTap});
 

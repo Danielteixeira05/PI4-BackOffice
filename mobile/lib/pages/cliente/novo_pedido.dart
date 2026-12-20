@@ -9,23 +9,6 @@ import '../services/cliente_api.dart';
 import '../theme/app_colors.dart';
 import 'cliente_widgets.dart';
 
-/// Ecrã "Novo Pedido" do cliente, ligado ao catálogo e à criação de pedidos.
-/// Segue o protótipo Figma ("Novo pedido · Dados clínicos"):
-///   Paciente:  nome *, sexo *, idade *
-///   Clínico:   médico responsável *
-///   Trabalho:  tipo *, fluxo (Físico / Digital, por defeito Digital),
-///              materiais necessários * (introduzidos em texto livre)
-///   Dentes:    odontograma FDI (11–48) — OPCIONAL, só quando relevante
-///   Datas:     próxima consulta (opcional)
-///   Notas:     notas para o laboratório (cor, indicações clínicas…)
-///   Anexos:    fotografias e ficheiros enviados com o pedido
-///
-/// Numeração FDI:
-///   - 1.º dígito = quadrante: 1 superior direito, 2 superior esquerdo,
-///                             3 inferior esquerdo, 4 inferior direito
-///   - 2.º dígito = dente, de 1 (incisivo central) a 8 (siso)
-/// O odontograma é desenhado como se estivéssemos de frente para o paciente:
-/// a direita do paciente aparece à esquerda do ecrã.
 class NovoPedidoPage extends StatefulWidget {
   const NovoPedidoPage({super.key, this.clienteApi});
 
@@ -65,8 +48,6 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
   bool _aSubmeter = false;
   String? _erroCatalogo;
 
-  // Uma chave por campo validado. Servem para, depois do validate(),
-  // descobrir qual é o PRIMEIRO campo com erro e fazer scroll até ele.
   final _kNome = GlobalKey<FormFieldState<String>>();
   final _kSexo = GlobalKey<FormFieldState<String>>();
   final _kIdade = GlobalKey<FormFieldState<String>>();
@@ -84,8 +65,6 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
     _kMateriais,
   ];
 
-  /// Dentes selecionados no odontograma (números FDI).
-  /// Um Set não permite repetidos: cada dente só pode estar uma vez.
   final Set<int> _dentes = {};
 
   // Arcada superior: 18 → 11 | 21 → 28
@@ -95,10 +74,10 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
   static const List<int> _inferiorDireito = [48, 47, 46, 45, 44, 43, 42, 41];
   static const List<int> _inferiorEsquerdo = [31, 32, 33, 34, 35, 36, 37, 38];
 
-  /// Abaixo desta largura de ecrã cada arcada é partida em duas linhas.
+ 
   static const double _larguraEcraEstreito = 600;
 
-  /// Tamanho mínimo de cada dente (área de toque confortável com o dedo).
+
   static const double _tamanhoMinimoDente = 32;
 
   @override
@@ -117,13 +96,9 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
     super.dispose();
   }
 
-  // ---------------------------------------------------------------------------
-  // Ações
-  // ---------------------------------------------------------------------------
-
   void _alternarDente(int dente) {
     setState(() {
-      // remove() devolve false se o dente não estava selecionado → adiciona.
+  
       if (!_dentes.remove(dente)) {
         _dentes.add(dente);
       }
@@ -239,8 +214,6 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
     return partes.take(2).map((parte) => parte[0]).join().toUpperCase();
   }
 
-  /// Se o campo dos materiais já está a mostrar erro, volta a validar,
-  /// para o erro desaparecer logo que se acrescenta um material.
   void _revalidarMateriais() {
     final campo = _kMateriais.currentState;
     if (campo != null && campo.hasError) {
@@ -343,8 +316,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
   }
 
   Future<void> _submeter() async {
-    // validate() corre o validator de TODOS os campos do Form
-    // e mostra as mensagens de erro por baixo de cada um.
+   
     final formularioValido = _formKey.currentState?.validate() ?? false;
     if (!formularioValido) {
       _irParaPrimeiroErro();
@@ -378,7 +350,6 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
             children: [
               _linhaResumo('Paciente', _pacienteController.text.trim()),
               _linhaResumo('Sexo', _sexo ?? '—'),
-              // Só acrescenta "anos" quando há idade.
               _linhaResumo('Idade', idade == null ? '—' : '$idade anos'),
               _linhaResumo('Médico', _medicoController.text.trim()),
               _linhaResumo('Tipo', _tipoTrabalho ?? '—'),
@@ -458,8 +429,6 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
     }
   }
 
-  /// Percorre os campos de cima para baixo e faz scroll até ao primeiro
-  /// que ficou com erro.
   void _irParaPrimeiroErro() {
     for (final chave in _camposPorOrdem) {
       final campo = chave.currentState;
@@ -506,10 +475,6 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Validações
-  // ---------------------------------------------------------------------------
-
   static String? _obrigatorio(String? valor, String mensagem) {
     return (valor == null || valor.trim().isEmpty) ? mensagem : null;
   }
@@ -526,9 +491,6 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
     return null;
   }
 
-  // ---------------------------------------------------------------------------
-  // Ecrã
-  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -546,11 +508,6 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
             Expanded(
               child: Form(
                 key: _formKey,
-                // IMPORTANTE: SingleChildScrollView + Column, e NÃO ListView.
-                // O ListView só constrói os widgets visíveis no ecrã; os campos
-                // que saem do ecrã são destruídos e deixam de pertencer ao Form,
-                // por isso o validate() ignorava-os. Assim, todos os campos
-                // existem sempre e são todos validados.
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   child: Column(
@@ -558,22 +515,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
                     children: [
                       _buildAvisoCatalogo(),
 
-                      // ---------------- Paciente ----------------
-                      _tituloSecao('PACIENTE'),
-                      _rotulo('Nome do paciente *'),
-                      TextFormField(
-                        key: _kNome,
-                        controller: _pacienteController,
-                        textCapitalization: TextCapitalization.words,
-                        style: _estiloTexto,
-                        decoration: _decoracao(
-                          'Nome completo',
-                          Icons.person_outline,
-                        ),
-                        validator: (v) =>
-                            _obrigatorio(v, 'Indique o nome do paciente.'),
-                      ),
-                      const SizedBox(height: 16),
+                      // ---------------- Paciente ----------------     const SizedBox(height: 16),
                       _rotulo('Sexo *'),
                       DropdownButtonFormField<String>(
                         key: _kSexo,
@@ -761,9 +703,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
     );
   }
 
-  /// "Materiais necessários" como no Figma: escreve-se o material,
-  /// carrega-se em "Adicionar" e ele aparece como etiqueta com ×.
-  /// É um FormField para entrar no validate() (pelo menos 1 material).
+
   Widget _buildMateriais() {
     return FormField<List<String>>(
       key: _kMateriais,
@@ -1199,11 +1139,6 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
       ],
     );
   }
-
-  /// Uma linha com os 8 dentes de um quadrante.
-  /// O LayoutBuilder calcula o tamanho de cada dente a partir da largura
-  /// disponível, mas nunca abaixo de 32 px. Se o ecrã for tão estreito que
-  /// nem assim cabe, a linha faz scroll horizontal (em vez de dar erro).
   Widget _linhaQuadrante(
     String titulo,
     String indicacaoLinhaMedia,
@@ -1268,7 +1203,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
             );
           },
         ),
-        // Pequena barra dourada a marcar o lado da linha média.
+      
         Align(
           alignment: linhaMediaAEsquerda
               ? Alignment.centerLeft
@@ -1320,8 +1255,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
     );
   }
 
-  /// Um dente: tocar seleciona / desseleciona.
-  /// Ocupa todo o espaço que lhe derem — no modo estreito são ≥ 32 px.
+
   Widget _buildDente(int dente) {
     final selecionado = _dentes.contains(dente);
     return Semantics(
@@ -1433,12 +1367,7 @@ class _NovoPedidoPageState extends State<NovoPedidoPage> {
   }
 }
 
-// =============================================================================
-// Componentes do formulário
-// =============================================================================
 
-/// Grupo de botões de escolha única (ex.: Fluxo Físico / Digital),
-/// como o "segment" do Figma. Há sempre uma opção escolhida.
 class _CampoOpcoes extends StatelessWidget {
   const _CampoOpcoes({
     required this.opcoes,
@@ -1517,7 +1446,7 @@ class _CampoOpcoes extends StatelessWidget {
   }
 }
 
-/// Campo de data (opcional) que abre o calendário.
+
 class _CampoData extends StatelessWidget {
   const _CampoData({
     required this.valor,
