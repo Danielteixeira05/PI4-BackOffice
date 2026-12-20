@@ -23,8 +23,6 @@ class _NotificacoesClientePageState extends State<NotificacoesClientePage> {
   String? _erro;
   List<Notificacao> _notificacoes = const [];
 
-  /// IDs das notificações que estão a ser marcadas neste momento
-  /// (para mostrar um indicador e evitar pedidos repetidos).
   final Set<int> _aMarcar = {};
   bool _aMarcarTodas = false;
 
@@ -61,7 +59,6 @@ class _NotificacoesClientePageState extends State<NotificacoesClientePage> {
     }
   }
 
-  /// Substitui na lista a notificação com este id pela versão "lida".
   void _atualizarComoLida(int id) {
     setState(() {
       _notificacoes = [
@@ -199,7 +196,6 @@ class _NotificacoesClientePageState extends State<NotificacoesClientePage> {
     );
   }
 
-  /// Contador "X por ler" + botão "Marcar todas como lidas".
   Widget _buildResumo() {
     return Row(
       children: [
@@ -336,8 +332,7 @@ class _NotificacaoCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                // Indicador: a marcar (spinner) / por ler (ponto) / lida (nada)
+                const SizedBox(width: 8),           
                 if (aMarcar)
                   const SizedBox(
                     width: 12,
