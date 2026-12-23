@@ -49,9 +49,24 @@ class Cliente(models.Model):
         db_table = 'cliente'
 
 
+class MedicoResponsavel(models.Model):
+    cliente = models.ForeignKey(
+        Cliente,
+        models.CASCADE,
+        related_name='medicos_responsaveis',
+    )
+    nome = models.CharField(max_length=255)
+
+    class Meta:
+        db_table = 'medico_responsavel'
+        ordering = ('nome', 'pk')
+
+
 class Colaborador(models.Model):
     utilizador = models.OneToOneField('Utilizador', models.DO_NOTHING, primary_key=True)
     nome = models.CharField(max_length=255)
+    telefone = models.CharField(max_length=50, blank=True, null=True)
+    funcao_especialidade = models.CharField(max_length=150, blank=True, null=True)
     ativo = models.BooleanField()
 
     class Meta:
@@ -304,8 +319,55 @@ class Utilizador(models.Model):
         db_table = 'utilizador'
 
 
+class UtilizadorPendenteView(models.Model):
+    email = models.CharField(max_length=255)
+    nome = models.CharField(max_length=255)
+    perfil = models.CharField(max_length=50)
+    criado_em = models.DateTimeField()
+
+    class Meta:
+        managed = False
+        db_table = "core_vw_utilizadores_pendentes"
+
+
+class TrabalhoDetalheView(models.Model):
+    encomenda = models.BigIntegerField(db_column="encomenda_id")
+    cliente_id = models.BigIntegerField()
+    cliente_utilizador_id = models.BigIntegerField(null=True)
+    cliente_nome = models.CharField(max_length=255)
+    paciente_nome = models.CharField(max_length=255)
+    paciente_idade = models.IntegerField(null=True)
+    paciente_sexo = models.CharField(max_length=20, null=True)
+    tipo_trabalho_id = models.BigIntegerField()
+    tipo_trabalho_nome = models.CharField(max_length=150)
+    natureza = models.CharField(max_length=100)
+    estado = models.CharField(max_length=50)
+    justificacao_standby = models.TextField(null=True)
+    cor = models.CharField(max_length=50, null=True)
+    data_limite = models.DateField(null=True)
+    data_proxima_consulta = models.DateField(null=True)
+    data_finalizacao = models.DateTimeField(null=True)
+    observacoes = models.TextField(null=True)
+    criado_em = models.DateTimeField()
+    atualizado_em = models.DateTimeField()
+    materiais = models.JSONField()
+
+    class Meta:
+        managed = False
+        db_table = "core_vw_trabalhos_detalhe"
+
+
 class PermissaoColaborador(models.Model):
     class Codigo(models.TextChoices):
+        CRIAR_TRABALHOS = "criar_trabalhos", "Visão geral e criação de trabalhos"
+        GERIR_TRABALHOS = "gerir_trabalhos", "Gerir trabalhos de todos os clientes"
+        HISTORICO_EQUIPA = "historico_equipa", "Consultar histórico de toda a equipa"
+        GERIR_CLIENTES = "gerir_clientes", "Gerir clientes"
+        GERIR_COLABORADORES = "gerir_colaboradores", "Gerir colaboradores"
+        ACEITAR_UTILIZADORES = "aceitar_utilizadores", "Aceitar novos utilizadores"
+        GERIR_NOTIFICACOES = "gerir_notificacoes", "Gerir notificações administrativas"
+        GERIR_ADMINISTRADORES = "gerir_administradores", "Gerir administradores e permissões"
+        CONFIGURAR_ETAPAS = "configurar_etapas", "Configurar etapas de produção"
         RECECAO_TRABALHOS = "rececao_trabalhos", "Receção de trabalhos"
 
     colaborador = models.ForeignKey(

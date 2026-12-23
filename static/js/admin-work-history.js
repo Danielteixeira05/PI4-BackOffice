@@ -1,5 +1,6 @@
 import { apiRequest, clearSession } from "./api.js";
 import { createCell, formatDate, statusTone } from "./admin-ui.js";
+import { configureStaffArea, hasCapability } from "./staff-area.js?v=20261218-0001";
 
 const completedStates = new Set(["Concluído", "Entregue"]);
 const historyRows = document.querySelector("#history-rows");
@@ -8,6 +9,8 @@ const stateFilter = document.querySelector("#history-state");
 const statusMessage = document.querySelector("#history-status");
 const refreshButton = document.querySelector("#refresh-history");
 let historyWorks = [];
+let currentUser = null;
+let workToReopen = null;
 
 document.querySelector("#logout-button").addEventListener("click", () => {
     clearSession();
@@ -63,7 +66,7 @@ function renderHistory() {
             ? "Ainda não existem trabalhos concluídos ou entregues."
             : "Nenhum trabalho corresponde aos filtros selecionados.";
         const cell = createCell(message, "table-placeholder");
-        cell.colSpan = 5;
+        cell.colSpan = 6;
         row.append(cell);
         historyRows.append(row);
         return;
@@ -86,7 +89,70 @@ function renderHistory() {
             stateCell,
             createCell(formatDate(work.data_finalizacao, "Sem registo")),
         );
+
+        const actionsCell = document.createElement("td");
+        const openLink = document.createElement("a");
+        openLink.className = "btn btn-outline-gold btn-sm";
+        openLink.href = `/trabalhos/${encodeURIComponent(work.id)}/`;
+        openLink.textContent = "Abrir trabalho";
+        actionsCell.append(openLink);
+
+        if (hasCapability(currentUser, "gerir_trabalhos")) {
+            const reopenButton = document.createElement("button");
+            reopenButton.className = "btn btn-gold btn-sm";
+            reopenButton.type = "button";
+            reopenButton.textContent = "Reabrir trabalho";
+            reopenButton.addEventListener("click", () => openReopenDialog(work));
+            actionsCell.append(reopenButton);
+        }
+        row.append(actionsCell);
         historyRows.append(row);
+    }
+}
+
+function openReopenDialog(work) {
+    workToReopen = work;
+    document.querySelector("#history-reopen-reason").value = "";
+    document.querySelector("#history-reopen-error").hidden = true;
+    document.querySelector("#history-reopen-dialog").showModal();
+}
+
+async function reopenWork(event) {
+    event.preventDefault();
+    if (!workToReopen) {
+        return;
+    }
+
+    const reason = document.querySelector("#history-reopen-reason").value.trim();
+    const submit = document.querySelector("#history-reopen-submit");
+    const error = document.querySelector("#history-reopen-error");
+    if (!reason) {
+        error.textContent = "Indica a reparação ou o motivo da reabertura.";
+        error.hidden = false;
+        return;
+    }
+
+    submit.disabled = true;
+    statusMessage.classList.remove("dashboard-status-error");
+    statusMessage.textContent = `A reabrir o trabalho #${workToReopen.id}…`;
+    try {
+        const result = await apiRequest(
+            `/api/v1/trabalhos/${workToReopen.id}/reabrir/`,
+            { method: "POST", body: { justificacao: reason } },
+        );
+        document.querySelector("#history-reopen-dialog").close();
+        const loaded = await loadHistory();
+        if (loaded) {
+            statusMessage.textContent = result.detail || "Trabalho reaberto.";
+        }
+    } catch (error) {
+        const message = error.message || "Não foi possível reabrir o trabalho.";
+        document.querySelector("#history-reopen-error").textContent = message;
+        document.querySelector("#history-reopen-error").hidden = false;
+        statusMessage.textContent = message;
+        statusMessage.classList.add("dashboard-status-error");
+    } finally {
+        submit.disabled = false;
     }
 }
 
@@ -96,24 +162,25 @@ async function loadHistory() {
     statusMessage.textContent = "A carregar histórico…";
 
     try {
-        const [user, result] = await Promise.all([
-            apiRequest("/api/v1/auth/me/"),
-            apiRequest("/api/v1/trabalhos/"),
-        ]);
-        if (user.perfil !== "administrador") {
+        currentUser = await apiRequest("/api/v1/auth/me/");
+        if (!hasCapability(currentUser, "historico_equipa")) {
             clearSession();
             window.location.replace("/");
             return;
         }
 
-        document.querySelector("#sidebar-email").textContent = user.email;
+        configureStaffArea(currentUser);
+        const result = await apiRequest("/api/v1/trabalhos/realizados/");
+        document.querySelector("#sidebar-email").textContent = currentUser.email;
         historyWorks = result.filter((work) => completedStates.has(work.estado));
         populateStateFilter();
         renderHistory();
+        return true;
     } catch (error) {
         statusMessage.textContent = error.message || "Não foi possível carregar o histórico.";
         statusMessage.classList.add("dashboard-status-error");
         historyRows.replaceChildren();
+        return false;
     } finally {
         refreshButton.disabled = false;
     }
@@ -122,5 +189,9 @@ async function loadHistory() {
 searchInput.addEventListener("input", renderHistory);
 stateFilter.addEventListener("change", renderHistory);
 refreshButton.addEventListener("click", loadHistory);
+document.querySelector("#history-reopen-form").addEventListener("submit", reopenWork);
+document.querySelector("#history-reopen-cancel").addEventListener("click", () => {
+    document.querySelector("#history-reopen-dialog").close();
+});
 
 loadHistory();

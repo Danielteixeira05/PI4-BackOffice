@@ -1,8 +1,28 @@
 from django.shortcuts import render
 
 
+def welcome_page(request):
+    return render(request, "core/welcome.html")
+
+
 def login_page(request):
     return render(request, "core/login.html")
+
+
+def collaborator_portal(request):
+    return render(request, "core/collaborator_portal.html")
+
+
+def client_portal(request):
+    return render(request, "core/client_portal.html")
+
+
+def client_work_detail(request, pk):
+    return render(
+        request,
+        "core/client_work_detail.html",
+        {"work_id": pk},
+    )
 
 
 def dashboard(request):
@@ -18,6 +38,22 @@ def work_list(request):
         request,
         "core/work_list.html",
         {"active_page": "works"},
+    )
+
+
+def create_work(request):
+    return render(
+        request,
+        "core/create_work.html",
+        {"active_page": "create_work"},
+    )
+
+
+def work_detail(request, pk):
+    return render(
+        request,
+        "core/work_detail.html",
+        {"active_page": "works", "work_id": pk},
     )
 
 
@@ -45,11 +81,46 @@ def client_list(request):
     )
 
 
+def client_create(request):
+    return render(
+        request,
+        "core/client_create.html",
+        {"active_page": "clients", "is_editing": False},
+    )
+
+
+def client_edit(request, client_id):
+    return render(
+        request,
+        "core/client_create.html",
+        {
+            "active_page": "clients",
+            "is_editing": True,
+            "client_id": client_id,
+        },
+    )
+
+
 def collaborator_list(request):
     return render(
         request,
         "core/collaborator_list.html",
         {"active_page": "collaborators"},
+    )
+
+
+def collaborator_invitation(request):
+    return render(request, "core/collaborator_invitation.html")
+
+
+def collaborator_edit(request, collaborator_id):
+    return render(
+        request,
+        "core/collaborator_edit.html",
+        {
+            "active_page": "collaborators",
+            "collaborator_id": collaborator_id,
+        },
     )
 
 

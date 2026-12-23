@@ -5,3 +5,6 @@ db.sqlite3
 .env
 .DS_Store
 staticfiles/
+media/
+/mobile/.dart_tool/
+/mobile/build/

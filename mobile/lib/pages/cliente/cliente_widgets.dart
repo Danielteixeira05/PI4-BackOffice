@@ -1,0 +1,534 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/app_colors.dart';
+
+const _meses = [
+  'jan.',
+  'fev.',
+  'mar.',
+  'abr.',
+  'mai.',
+  'jun.',
+  'jul.',
+  'ago.',
+  'set.',
+  'out.',
+  'nov.',
+  'dez.',
+];
+
+String formatarData(DateTime? data) {
+  if (data == null) {
+    return 'Por definir';
+  }
+  final local = data.toLocal();
+  final dia = local.day.toString().padLeft(2, '0');
+  return '$dia ${_meses[local.month - 1]} ${local.year}';
+}
+
+String formatarDataHora(DateTime? data) {
+  if (data == null) {
+    return '—';
+  }
+  final local = data.toLocal();
+  final dia = local.day.toString().padLeft(2, '0');
+  final mes = local.month.toString().padLeft(2, '0');
+  final hora = local.hour.toString().padLeft(2, '0');
+  final minuto = local.minute.toString().padLeft(2, '0');
+  return '$dia/$mes/${local.year}, $hora:$minuto';
+}
+
+class EstadoInfo {
+  const EstadoInfo(this.texto, this.cor);
+
+  final String texto;
+  final Color cor;
+
+  bool get terminado => cor == AppColors.greenOnline;
+
+  factory EstadoInfo.de(String estado) {
+    final normalizado = _semAcentos(estado.toLowerCase());
+    final texto = estado.replaceAll('_', ' ').toUpperCase();
+
+    if (normalizado.contains('conclu') ||
+        normalizado.contains('finaliz') ||
+        normalizado.contains('entreg')) {
+      return EstadoInfo(texto, AppColors.greenOnline);
+    }
+    if (normalizado.contains('cancel') || normalizado.contains('rejeit')) {
+      return EstadoInfo(texto, Colors.redAccent);
+    }
+    return const EstadoInfo('EM PROCESSAMENTO', AppColors.portalCyan);
+  }
+
+  static String _semAcentos(String texto) {
+    const de = 'áàâãäéèêëíìîïóòôõöúùûüç';
+    const para = 'aaaaaeeeeiiiiooooouuuuc';
+    final buffer = StringBuffer();
+    for (final rune in texto.runes) {
+      final char = String.fromCharCode(rune);
+      final indice = de.indexOf(char);
+      buffer.write(indice >= 0 ? para[indice] : char);
+    }
+    return buffer.toString();
+  }
+}
+
+class EtiquetaEstado extends StatelessWidget {
+  const EtiquetaEstado({super.key, required this.estado});
+
+  final String estado;
+
+  @override
+  Widget build(BuildContext context) {
+    final info = EstadoInfo.de(estado);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: info.cor.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: info.cor.withValues(alpha: 0.4)),
+      ),
+      child: Text(
+        info.texto,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: info.cor,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
+        ),
+      ),
+    );
+  }
+}
+
+class ClienteCabecalho extends StatelessWidget {
+  const ClienteCabecalho({
+    super.key,
+    required this.secao,
+    required this.titulo,
+    this.subtitulo,
+  });
+
+  final String secao;
+  final String titulo;
+  final String? subtitulo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              InkWell(
+                onTap: () => Navigator.of(context).maybePop(),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: AppColors.portalSurfaceDark,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.portalBorderLight),
+                  ),
+                  child: const Icon(
+                    Icons.arrow_back_ios_new,
+                    color: AppColors.portalTextSecondary,
+                    size: 16,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  secao,
+                  style: const TextStyle(
+                    color: AppColors.portalGold,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            titulo,
+            style: const TextStyle(
+              color: AppColors.portalTextPrimary,
+              fontSize: 26,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          if (subtitulo != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              subtitulo!,
+              style: const TextStyle(
+                color: AppColors.portalTextMuted,
+                fontSize: 13,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class ClienteCabecalhoPortal extends StatelessWidget {
+  const ClienteCabecalhoPortal({
+    super.key,
+    required this.nomeCliente,
+    required this.notificacoesPorLer,
+    required this.onAbrirNotificacoes,
+    required this.onTerminarSessao,
+    this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 0),
+  });
+
+  final String nomeCliente;
+  final int notificacoesPorLer;
+  final VoidCallback onAbrirNotificacoes;
+  final VoidCallback onTerminarSessao;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding,
+      child: Column(
+        children: [
+          const Center(
+            child: Text(
+              'ESTGV • TECNOLOGIAS E DESIGN DE MULTIMÉDIA — PI4',
+              style: TextStyle(
+                color: AppColors.portalTextMuted,
+                fontSize: 10,
+                letterSpacing: 1.2,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.portalSurfaceDark,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.portalBorderSubtle),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Image.asset(
+                      'assets/images/LOGOTIPO PRÓTESE DENTÁRIA ICONE SEM FUNDO.png',
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.portalRoleBackground,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: AppColors.portalCyan.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: const Text(
+                    'MÉDICA DENTISTA',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppColors.portalCyan,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _ClienteCabecalhoAcao(
+                icone: Icons.notifications_none,
+                mostrarAlerta: notificacoesPorLer > 0,
+                onTap: onAbrirNotificacoes,
+              ),
+              const SizedBox(width: 8),
+              _ClienteCabecalhoAcao(
+                icone: Icons.logout,
+                onTap: onTerminarSessao,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.portalSurfaceDark,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.portalBorderFaint),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.lock_outline,
+                  size: 15,
+                  color: AppColors.portalTextMuted,
+                ),
+                const SizedBox(width: 8),
+                const Text(
+                  'Sessão autorizada',
+                  style: TextStyle(
+                    color: AppColors.portalTextMuted,
+                    fontSize: 12,
+                  ),
+                ),
+                const Spacer(),
+                Flexible(
+                  child: Text(
+                    nomeCliente,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      color: AppColors.portalTextPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ClienteCabecalhoAcao extends StatelessWidget {
+  const _ClienteCabecalhoAcao({
+    required this.icone,
+    required this.onTap,
+    this.mostrarAlerta = false,
+  });
+
+  final IconData icone;
+  final VoidCallback onTap;
+  final bool mostrarAlerta;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AppColors.portalSurfaceDark,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.portalBorderLight),
+            ),
+            child: Icon(icone, color: AppColors.portalTextSecondary, size: 20),
+          ),
+          if (mostrarAlerta)
+            Positioned(
+              top: 6,
+              right: 7,
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: AppColors.portalCyan,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Mensagem de erro com botão "Tentar de novo".
+class ClienteErro extends StatelessWidget {
+  const ClienteErro({
+    super.key,
+    required this.mensagem,
+    required this.onTentarDeNovo,
+  });
+
+  final String mensagem;
+  final VoidCallback onTentarDeNovo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.portalSurfaceDark,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.redAccent.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.error_outline, color: Colors.redAccent, size: 36),
+          const SizedBox(height: 12),
+          Text(
+            mensagem,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AppColors.portalTextPrimary,
+              fontSize: 14,
+            ),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            onPressed: onTentarDeNovo,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.portalGold,
+              foregroundColor: AppColors.portalTextOnAccent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            icon: const Icon(Icons.refresh, size: 18),
+            label: const Text(
+              'Tentar de novo',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Mensagem para quando a lista está vazia.
+class ClienteVazio extends StatelessWidget {
+  const ClienteVazio({
+    super.key,
+    required this.icone,
+    required this.titulo,
+    required this.descricao,
+  });
+
+  final IconData icone;
+  final String titulo;
+  final String descricao;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: AppColors.portalSurfaceDark,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.portalBorderLight),
+      ),
+      child: Column(
+        children: [
+          Icon(icone, color: AppColors.portalGold, size: 36),
+          const SizedBox(height: 12),
+          Text(
+            titulo,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AppColors.portalTextPrimary,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            descricao,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AppColors.portalTextMuted,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ClienteNavegacaoInferior extends StatelessWidget {
+  const ClienteNavegacaoInferior({
+    super.key,
+    required this.currentIndex,
+    required this.onTap,
+  });
+
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return BottomNavigationBar(
+      currentIndex: currentIndex,
+      onTap: onTap,
+      type: BottomNavigationBarType.fixed,
+      backgroundColor: AppColors.portalSurfaceDark,
+      selectedItemColor: AppColors.portalGold,
+      unselectedItemColor: AppColors.portalTextMuted,
+      selectedFontSize: 11,
+      unselectedFontSize: 11,
+      items: [
+        const BottomNavigationBarItem(
+          icon: Icon(Icons.home_outlined),
+          activeIcon: Icon(Icons.home),
+          label: 'Início',
+        ),
+        BottomNavigationBarItem(
+          icon: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: AppColors.portalGold,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              Icons.add,
+              color: AppColors.portalTextOnAccent,
+              size: 20,
+            ),
+          ),
+          label: 'Novo',
+        ),
+        const BottomNavigationBarItem(
+          icon: Icon(Icons.receipt_long_outlined),
+          label: 'Pedidos',
+        ),
+        const BottomNavigationBarItem(
+          icon: Icon(Icons.notifications_none),
+          label: 'Notificações',
+        ),
+        const BottomNavigationBarItem(
+          icon: Icon(Icons.person_outline),
+          label: 'Perfil',
+        ),
+      ],
+    );
+  }
+}
