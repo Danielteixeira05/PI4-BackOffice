@@ -105,7 +105,6 @@
       "dependencies": [
         "characters",
         "collection",
-        "listen",
         "material_color_utilities",
         "meta",
         "sky_engine",
@@ -188,7 +187,7 @@
     },
     {
       "name": "test_api",
-      "version": "0.7.14",
+      "version": "0.7.12",
       "dependencies": [
         "async",
         "boolean_selector",
@@ -359,13 +358,6 @@
       "dependencies": []
     },
     {
-      "name": "listen",
-      "version": "1.0.1",
-      "dependencies": [
-        "meta"
-      ]
-    },
-    {
       "name": "characters",
       "version": "1.4.1",
       "dependencies": []
@@ -520,15 +512,6 @@
       ]
     },
     {
-      "name": "xml",
-      "version": "7.2.0",
-      "dependencies": [
-        "collection",
-        "meta",
-        "petitparser"
-      ]
-    },
-    {
       "name": "args",
       "version": "2.7.0",
       "dependencies": []
@@ -581,14 +564,6 @@
         "package_config",
         "path",
         "plugin_platform_interface"
-      ]
-    },
-    {
-      "name": "petitparser",
-      "version": "7.3.0",
-      "dependencies": [
-        "collection",
-        "meta"
       ]
     },
     {
@@ -660,6 +635,24 @@
       "name": "crypto",
       "version": "3.0.8",
       "dependencies": []
+    },
+    {
+      "name": "xml",
+      "version": "7.1.0",
+      "dependencies": [
+        "args",
+        "collection",
+        "meta",
+        "petitparser"
+      ]
+    },
+    {
+      "name": "petitparser",
+      "version": "7.1.0",
+      "dependencies": [
+        "collection",
+        "meta"
+      ]
     }
   ],
   "configVersion": 1
