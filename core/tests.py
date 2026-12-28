@@ -2083,6 +2083,96 @@ class WorkAccessApiTests(TransactionTestCase):
                 visivel_cliente=False,
             ).exists()
         )
+        self.assertFalse(Notificacao.objects.filter(nota__trabalho=self.client_work).exists())
+
+    def test_publishing_note_creates_one_notification_for_work_client(self):
+        self.api.force_authenticate(user=self.collaborator)
+
+        response = self.api.post(
+            f"/api/v1/trabalhos/{self.client_work.pk}/execucao/",
+            {"conteudo": "Nova atualização partilhada.", "visivel_cliente": True},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        note = Nota.objects.get(pk=response.data["id"])
+        notifications = Notificacao.objects.filter(nota=note)
+        self.assertEqual(notifications.count(), 1)
+        notification = notifications.get()
+        self.assertEqual(notification.utilizador, self.client_one.utilizador)
+        self.assertEqual(notification.trabalho, self.client_work)
+        self.assertTrue(note.visivel_cliente)
+        self.assertIn(str(self.client_work.pk), notification.conteudo)
+
+        self.api.force_authenticate(user=self.client_two.utilizador)
+        other_client_notifications = self.api.get("/api/v1/notificacoes/")
+        self.assertEqual(other_client_notifications.status_code, 200)
+        self.assertNotIn(
+            notification.pk,
+            [item["id"] for item in other_client_notifications.data],
+        )
+
+    def test_note_creation_failure_does_not_create_notification(self):
+        self.api.force_authenticate(user=self.collaborator)
+        with patch("core.api.views.Nota.objects.create", side_effect=RuntimeError("failure")):
+            with self.assertRaises(RuntimeError):
+                self.api.post(
+                    f"/api/v1/trabalhos/{self.client_work.pk}/execucao/",
+                    {"conteudo": "Não será publicada.", "visivel_cliente": True},
+                    format="json",
+                )
+        self.assertFalse(Notificacao.objects.filter(trabalho=self.client_work).exists())
+
+    def test_published_note_without_client_user_does_not_notify(self):
+        client_without_account = Cliente.objects.create(
+            nome="Cliente sem conta",
+            nif="333333333",
+            tem_conta=False,
+            ativo=True,
+        )
+        order = Encomenda.objects.create(
+            cliente=client_without_account,
+            criada_por=self.admin,
+            paciente_nome="Trabalho sem utilizador cliente",
+            estado="aceite",
+            data_criacao=django_timezone.now(),
+        )
+        work = Trabalho.objects.create(
+            encomenda=order,
+            tipo_trabalho=self.work_type,
+            natureza="Teste",
+            estado="em_progresso",
+            criado_em=django_timezone.now(),
+            atualizado_em=django_timezone.now(),
+        )
+        self.api.force_authenticate(user=self.collaborator)
+
+        response = self.api.post(
+            f"/api/v1/trabalhos/{work.pk}/execucao/",
+            {"conteudo": "Nota sem destinatário.", "visivel_cliente": True},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(Nota.objects.filter(pk=response.data["id"], visivel_cliente=True).exists())
+        self.assertFalse(Notificacao.objects.filter(trabalho=work).exists())
+
+    def test_notification_failure_rolls_back_published_note(self):
+        self.api.force_authenticate(user=self.collaborator)
+        with patch("core.api.views.Notificacao.objects.create", side_effect=RuntimeError("failure")):
+            with self.assertRaises(RuntimeError):
+                self.api.post(
+                    f"/api/v1/trabalhos/{self.client_work.pk}/execucao/",
+                    {"conteudo": "Publicação atómica.", "visivel_cliente": True},
+                    format="json",
+                )
+        self.assertFalse(
+            Nota.objects.filter(
+                trabalho=self.client_work,
+                conteudo="Publicação atómica.",
+            ).exists()
+        )
+        self.assertFalse(Notificacao.objects.filter(trabalho=self.client_work).exists())
 
     def test_staff_can_share_notes_and_change_their_visibility(self):
         self.api.force_authenticate(user=self.collaborator)

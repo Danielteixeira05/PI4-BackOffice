@@ -1700,8 +1700,8 @@ class TrabalhoExecucaoView(APIView):
         serializer = NotaExecucaoCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         visivel_cliente = serializer.validated_data["visivel_cliente"]
-        if connection.vendor == "postgresql":
-            with transaction.atomic():
+        with transaction.atomic():
+            if connection.vendor == "postgresql":
                 with connection.cursor() as cursor:
                     cursor.execute(
                         "SELECT core_criar_nota_interna(%s, %s, %s)",
@@ -1713,21 +1713,33 @@ class TrabalhoExecucaoView(APIView):
                     )
                     note_id = cursor.fetchone()[0]
                 if visivel_cliente:
-                    Nota.objects.filter(pk=note_id).update(
+                    Nota.objects.filter(pk=note_id, trabalho=trabalho).update(
                         visivel_cliente=True,
                         atualizada_em=timezone.now(),
                     )
-                nota = Nota.objects.get(pk=note_id)
-        else:
-            now = timezone.now()
-            nota = Nota.objects.create(
-                trabalho=trabalho,
-                autor=request.user,
-                conteudo=serializer.validated_data["conteudo"],
-                visivel_cliente=visivel_cliente,
-                criada_em=now,
-                atualizada_em=now,
-            )
+                nota = Nota.objects.get(pk=note_id, trabalho=trabalho)
+            else:
+                now = timezone.now()
+                nota = Nota.objects.create(
+                    trabalho=trabalho,
+                    autor=request.user,
+                    conteudo=serializer.validated_data["conteudo"],
+                    visivel_cliente=visivel_cliente,
+                    criada_em=now,
+                    atualizada_em=now,
+                )
+
+            client_user_id = trabalho.encomenda.cliente.utilizador_id
+            if nota.visivel_cliente and client_user_id is not None:
+                Notificacao.objects.create(
+                    utilizador_id=client_user_id,
+                    trabalho=trabalho,
+                    nota=nota,
+                    tipo="nota",
+                    titulo="Nova atualização no trabalho",
+                    conteudo=f"Foi adicionada uma nova atualização ao trabalho #{trabalho.pk}.",
+                    criada_em=timezone.now(),
+                )
         return Response(
             {
                 "id": nota.pk,
