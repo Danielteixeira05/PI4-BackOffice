@@ -978,10 +978,11 @@ class _CriarTrabalhoAdminPageState extends State<CriarTrabalhoAdminPage> {
   }
 
   Future<void> _selecionarData() async {
+    final hoje = DateTime.now();
     final data = await showDatePicker(
       context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime(2000),
+      initialDate: DateTime(hoje.year, hoje.month, hoje.day),
+      firstDate: DateTime(hoje.year, hoje.month, hoje.day),
       lastDate: DateTime(2100),
     );
 
