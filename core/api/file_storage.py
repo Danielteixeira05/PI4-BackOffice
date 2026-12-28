@@ -97,7 +97,7 @@ def cleanup_work_files_on_error():
     saved_keys = []
     try:
         yield saved_keys
-    except (DatabaseError, OSError, ValidationError):
+    except BaseException:
         for saved_key in saved_keys:
             default_storage.delete(saved_key)
         raise

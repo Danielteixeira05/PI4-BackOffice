@@ -2393,6 +2393,150 @@ class WorkAccessApiTests(TransactionTestCase):
                     404,
                 )
 
+    def test_staff_file_upload_notifies_only_the_owner_when_visible(self):
+        self.api.force_authenticate(user=self.admin)
+
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                internal_response = self.api.post(
+                    f"/api/v1/trabalhos/{self.client_work.pk}/ficheiros/",
+                    {
+                        "ficheiro": SimpleUploadedFile(
+                            "interno.stl", b"solid internal\nendsolid internal"
+                        )
+                    },
+                    format="multipart",
+                )
+                visible_response = self.api.post(
+                    f"/api/v1/trabalhos/{self.client_work.pk}/ficheiros/",
+                    {
+                        "ficheiro": SimpleUploadedFile(
+                            "modelo-final.stl", b"solid final\nendsolid final"
+                        ),
+                        "visivel_cliente": "true",
+                    },
+                    format="multipart",
+                )
+
+        self.assertEqual(internal_response.status_code, 201)
+        self.assertEqual(visible_response.status_code, 201)
+        internal_file = Ficheiro.objects.get(pk=internal_response.data["id"])
+        visible_file = Ficheiro.objects.get(pk=visible_response.data["id"])
+        self.assertFalse(internal_file.visivel_cliente)
+        self.assertTrue(visible_file.visivel_cliente)
+        notifications = Notificacao.objects.filter(trabalho=self.client_work)
+        self.assertEqual(notifications.count(), 1)
+        notification = notifications.get()
+        self.assertEqual(notification.utilizador, self.client_one.utilizador)
+        self.assertEqual(notification.trabalho, self.client_work)
+        self.assertIsNone(notification.nota_id)
+        self.assertIsNone(notification.mensagem_id)
+        self.assertIn(visible_file.nome_original, notification.conteudo)
+
+        self.api.force_authenticate(user=self.client_two.utilizador)
+        response = self.api.get("/api/v1/notificacoes/")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(notification.pk, [item["id"] for item in response.data])
+
+    def test_staff_file_upload_without_client_user_does_not_notify(self):
+        client_without_user = Cliente.objects.create(
+            nome="Cliente sem utilizador",
+            nif="333333334",
+            tem_conta=False,
+            ativo=True,
+        )
+        work = self.create_work(client_without_user, "Por Iniciar")
+        self.api.force_authenticate(user=self.admin)
+
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                response = self.api.post(
+                    f"/api/v1/trabalhos/{work.pk}/ficheiros/",
+                    {
+                        "ficheiro": SimpleUploadedFile(
+                            "sem-destinatario.stl", b"solid file\nendsolid file"
+                        ),
+                        "visivel_cliente": "true",
+                    },
+                    format="multipart",
+                )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(
+            Ficheiro.objects.filter(pk=response.data["id"], visivel_cliente=True).exists()
+        )
+        self.assertFalse(Notificacao.objects.filter(trabalho=work).exists())
+
+    def test_storage_failure_does_not_create_file_record_or_notification(self):
+        self.api.force_authenticate(user=self.admin)
+        with patch(
+            "core.api.file_storage.default_storage.save",
+            side_effect=OSError("storage unavailable"),
+        ):
+            with self.assertRaises(OSError):
+                self.api.post(
+                    f"/api/v1/trabalhos/{self.client_work.pk}/ficheiros/",
+                    {
+                        "ficheiro": SimpleUploadedFile(
+                            "falha.stl", b"solid fail\nendsolid fail"
+                        ),
+                        "visivel_cliente": "true",
+                    },
+                    format="multipart",
+                )
+
+        self.assertFalse(Ficheiro.objects.filter(trabalho=self.client_work).exists())
+        self.assertFalse(Notificacao.objects.filter(trabalho=self.client_work).exists())
+
+    def test_upload_for_missing_work_does_not_create_file_or_notification(self):
+        self.api.force_authenticate(user=self.admin)
+        response = self.api.post(
+            "/api/v1/trabalhos/999999/ficheiros/",
+            {
+                "ficheiro": SimpleUploadedFile(
+                    "sem-trabalho.stl", b"solid file\nendsolid file"
+                ),
+                "visivel_cliente": "true",
+            },
+            format="multipart",
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(Ficheiro.objects.exists())
+        self.assertFalse(Notificacao.objects.exists())
+
+    def test_notification_failure_rolls_back_file_and_removes_stored_object(self):
+        self.api.force_authenticate(user=self.admin)
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                with patch(
+                    "core.api.views.Notificacao.objects.create",
+                    side_effect=RuntimeError("notification unavailable"),
+                ):
+                    with self.assertRaises(RuntimeError):
+                        self.api.post(
+                            f"/api/v1/trabalhos/{self.client_work.pk}/ficheiros/",
+                            {
+                                "ficheiro": SimpleUploadedFile(
+                                    "publicado.stl", b"solid public\nendsolid public"
+                                ),
+                                "visivel_cliente": "true",
+                            },
+                            format="multipart",
+                        )
+
+                self.assertFalse(
+                    Ficheiro.objects.filter(trabalho=self.client_work).exists()
+                )
+                self.assertFalse(
+                    Notificacao.objects.filter(trabalho=self.client_work).exists()
+                )
+                directories, filenames = default_storage.listdir(
+                    f"trabalhos/{self.client_work.pk}"
+                )
+                self.assertEqual(directories, [])
+                self.assertEqual(filenames, [])
+
     def test_activity_history_includes_acceptance_stages_notes_and_files(self):
         accepted_at = django_timezone.now() - timedelta(days=2)
         order = self.client_work.encomenda

@@ -2273,12 +2273,28 @@ class TrabalhoFicheiroUploadView(APIView):
         serializer = TrabalhoFicheiroUploadSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         uploaded_file = serializer.validated_data["ficheiro"]
-        file_record = store_work_file(
-            uploaded_file,
-            work,
-            request.user,
-            visivel_cliente=serializer.validated_data["visivel_cliente"],
-        )
+        with cleanup_work_files_on_error() as saved_file_keys, transaction.atomic():
+            file_record = store_work_file(
+                uploaded_file,
+                work,
+                request.user,
+                visivel_cliente=serializer.validated_data["visivel_cliente"],
+            )
+            saved_file_keys.append(file_record.chave_armazenamento)
+
+            client_user_id = work.encomenda.cliente.utilizador_id
+            if file_record.visivel_cliente and client_user_id is not None:
+                Notificacao.objects.create(
+                    utilizador_id=client_user_id,
+                    trabalho=work,
+                    tipo="ficheiro",
+                    titulo="Novo ficheiro disponível",
+                    conteudo=(
+                        f'Foi disponibilizado o ficheiro "{file_record.nome_original}" '
+                        f"no trabalho #{work.pk}."
+                    ),
+                    criada_em=timezone.now(),
+                )
 
         return Response(
             {
