@@ -42,6 +42,11 @@ class _HomeColaboradorPageState extends State<HomeColaboradorPage> {
       final trabalhos = await _api.listarTrabalhos();
       if (!mounted) return;
       setState(() => _trabalhos = trabalhos);
+      try {
+        await _api.listarNotificacoes();
+      } on AuthApiException {
+        // A falha do contador não impede a consulta dos trabalhos.
+      }
     } on AuthApiException catch (error) {
       if (!mounted) return;
       setState(() => _erro = error.message);
@@ -83,8 +88,9 @@ class _HomeColaboradorPageState extends State<HomeColaboradorPage> {
           ],
         ),
       ),
-      bottomNavigationBar: const NavegacaoInferiorColaborador(
+      bottomNavigationBar: NavegacaoInferiorColaborador(
         secaoAtual: ColaboradorSecao.trabalhos,
+        api: _api,
       ),
     );
   }

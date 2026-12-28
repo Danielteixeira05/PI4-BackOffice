@@ -97,8 +97,9 @@ class _HistoricoColaboradorPageState extends State<HistoricoColaboradorPage> {
           ],
         ),
       ),
-      bottomNavigationBar: const NavegacaoInferiorColaborador(
+      bottomNavigationBar: NavegacaoInferiorColaborador(
         secaoAtual: ColaboradorSecao.historico,
+        api: _api,
       ),
     );
   }

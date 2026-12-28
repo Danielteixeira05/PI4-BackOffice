@@ -7,6 +7,8 @@ class AppRouteNames {
   static const String collaboratorPath = '/colaborador';
   static const String collaboratorHistoryPath = '/colaborador/historico';
   static const String collaboratorNotesPath = '/colaborador/notas';
+  static const String collaboratorNotificationsPath =
+      '/colaborador/notificacoes';
   static const String collaboratorProfilePath = '/colaborador/perfil';
   static const String collaboratorWorkDetailPath =
       '/colaborador/trabalhos/detalhe';

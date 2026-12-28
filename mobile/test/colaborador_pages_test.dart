@@ -35,6 +35,12 @@ void main() {
   testWidgets('opens a work detail from the collaborator list', (tester) async {
     final client = MockClient((request) async {
       switch (request.url.path) {
+        case '/api/v1/notificacoes/':
+          return http.Response(
+            jsonEncode(<Object>[]),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
         case '/api/v1/trabalhos/':
           return http.Response(
             jsonEncode([_workJson()]),
@@ -137,6 +143,12 @@ void main() {
   ) async {
     final client = MockClient((request) async {
       switch (request.url.path) {
+        case '/api/v1/notificacoes/':
+          return http.Response(
+            jsonEncode(<Object>[]),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
         case '/api/v1/trabalhos/':
           return http.Response(
             jsonEncode([_workJson()]),
@@ -223,6 +235,12 @@ void main() {
   ) async {
     final client = MockClient((request) async {
       switch (request.url.path) {
+        case '/api/v1/notificacoes/':
+          return http.Response(
+            jsonEncode(<Object>[]),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
         case '/api/v1/trabalhos/':
           return http.Response(
             jsonEncode([_workJson()]),
@@ -311,6 +329,13 @@ void main() {
       ),
     );
     final client = MockClient((request) async {
+      if (request.url.path == '/api/v1/notificacoes/') {
+        return http.Response(
+          jsonEncode(<Object>[]),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
       expect(request.url.path, '/api/v1/trabalhos/');
       return http.Response(
         jsonEncode(<Object>[]),
@@ -350,7 +375,7 @@ void main() {
       tester
           .widget<BottomNavigationBar>(find.byType(BottomNavigationBar))
           .currentIndex,
-      3,
+      4,
     );
     expect(find.text('Perfil'), findsNWidgets(2));
     expect(find.text('Filipe Martins'), findsNWidgets(2));

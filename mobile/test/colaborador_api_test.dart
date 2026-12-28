@@ -167,6 +167,96 @@ void main() {
     await expectLater(api.listarTrabalhos(), throwsA(isA<AuthApiException>()));
   });
 
+  test(
+    'loads and marks collaborator notifications through the authenticated API',
+    () async {
+      final requests = <String>[];
+      final client = MockClient((request) async {
+        requests.add('${request.method} ${request.url.path}');
+        expect(request.headers['Authorization'], 'Bearer collaborator-token');
+        if (request.method == 'GET') {
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 11,
+                'tipo': 'etapa_disponivel',
+                'titulo': 'Nova etapa disponível: Polimento',
+                'conteudo': 'Trabalho #27.',
+                'trabalho': 27,
+                'criada_em': '2026-12-15T10:00:00Z',
+                'lida_em': null,
+              },
+              {
+                'id': 10,
+                'tipo': 'trabalho_disponivel',
+                'titulo': 'Novo trabalho disponível',
+                'conteudo': 'Trabalho #26.',
+                'trabalho': 26,
+                'criada_em': '2026-12-14T10:00:00Z',
+                'lida_em': '2026-12-14T11:00:00Z',
+              },
+            ]),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        expect(request.method, 'POST');
+        return http.Response(
+          jsonEncode({'id': 11, 'lida_em': '2026-12-15T11:00:00Z'}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      addTearDown(client.close);
+      final api = ColaboradorApi(
+        client: client,
+        baseUri: Uri.parse('https://api.example.test/api/v1/'),
+      );
+
+      final notifications = await api.listarNotificacoes();
+      expect(notifications.map((item) => item.id), [11, 10]);
+      expect(api.notificacoesPorLer.value, 1);
+      await api.marcarNotificacaoLida(11);
+
+      expect(api.notificacoesPorLer.value, 0);
+      expect(requests, [
+        'GET /api/v1/notificacoes/',
+        'POST /api/v1/notificacoes/11/ler/',
+      ]);
+    },
+  );
+
+  test(
+    'surfaces 401, 403, and 404 notification responses with status codes',
+    () async {
+      for (final statusCode in [401, 403, 404]) {
+        final client = MockClient((request) async {
+          return http.Response(
+            jsonEncode({'detail': 'Pedido recusado.'}),
+            statusCode,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+        addTearDown(client.close);
+        final api = ColaboradorApi(
+          client: client,
+          baseUri: Uri.parse('https://api.example.test/api/v1/'),
+        );
+
+        await expectLater(
+          api.listarNotificacoes(),
+          throwsA(
+            isA<AuthApiException>().having(
+              (error) => error.statusCode,
+              'statusCode',
+              statusCode,
+            ),
+          ),
+        );
+      }
+    },
+  );
+
   test('posts stage actions with the required fields', () async {
     final bodies = <Map<String, dynamic>>[];
     final client = MockClient((request) async {

@@ -5,9 +5,10 @@ import 'package:ficha7_app/pages/services/api_config.dart';
 import 'package:http/http.dart' as http;
 
 class AuthApiException implements Exception {
-  const AuthApiException(this.message);
+  const AuthApiException(this.message, {this.statusCode});
 
   final String message;
+  final int? statusCode;
 
   @override
   String toString() => message;

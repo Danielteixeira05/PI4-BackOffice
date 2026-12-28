@@ -8,6 +8,7 @@ import 'cliente/pagina_principal.dart';
 import 'colaborador/detalhe_trabalho_colaborador.dart';
 import 'colaborador/historico_colaborador.dart';
 import 'colaborador/notas_colaborador.dart';
+import 'colaborador/notificacoes_colaborador.dart';
 import 'colaborador/perfil_colaborador.dart';
 import 'route_names.dart';
 import 'screens/criartrabalho.dart';
@@ -46,6 +47,8 @@ class AppRoutes {
         const HistoricoColaboradorPage(),
     AppRouteNames.collaboratorNotesPath: (context) =>
         const NotasColaboradorPage(),
+    AppRouteNames.collaboratorNotificationsPath: (context) =>
+        const NotificacoesColaboradorPage(),
     AppRouteNames.collaboratorProfilePath: (context) =>
         const PerfilColaboradorPage(),
     AppRouteNames.adminTrabalhosPath: (context) {

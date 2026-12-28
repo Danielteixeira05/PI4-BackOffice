@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:ficha7_app/pages/services/api_config.dart';
 import 'package:ficha7_app/pages/services/auth_api.dart';
 import 'package:http/http.dart' as http;
+
+import 'cliente_api.dart' show Notificacao;
 
 DateTime? _readDate(Object? value) {
   if (value is! String || value.isEmpty) return null;
@@ -361,6 +364,79 @@ class ColaboradorApi {
 
   final http.Client _client;
   final Uri _baseUri;
+  final ValueNotifier<int> notificacoesPorLer = ValueNotifier(0);
+  final Map<int, bool> _notificacoesLidas = {};
+
+  Future<List<Notificacao>> listarNotificacoes() async {
+    final items = await _getList('notificacoes/');
+    final notificacoes = items.map(Notificacao.fromJson).toList();
+    _notificacoesLidas
+      ..clear()
+      ..addEntries(
+        notificacoes.map(
+          (notificacao) => MapEntry(notificacao.id, notificacao.lida),
+        ),
+      );
+    notificacoesPorLer.value = notificacoes.where((item) => !item.lida).length;
+    return notificacoes;
+  }
+
+  Future<void> marcarNotificacaoLida(int id) async {
+    final response = await _send(
+      _client.post(_endpoint('notificacoes/$id/ler/'), headers: _headers),
+    );
+    _readObject(response);
+    if (_notificacoesLidas[id] == false && notificacoesPorLer.value > 0) {
+      notificacoesPorLer.value--;
+    }
+    _notificacoesLidas[id] = true;
+  }
+
+  Future<List<Map<String, dynamic>>> _getList(String path) async {
+    final items = <Map<String, dynamic>>[];
+    final visited = <Uri>{};
+    var uri = _endpoint(path);
+    while (true) {
+      if (!visited.add(uri)) {
+        throw const AuthApiException('A API devolveu uma paginação inválida.');
+      }
+      final response = await _send(_client.get(uri, headers: _headers));
+      final decoded = _decode(response);
+      final List<dynamic> page;
+      if (decoded is List) {
+        page = decoded;
+      } else if (decoded is Map<String, dynamic> &&
+          decoded['results'] is List) {
+        page = decoded['results'] as List<dynamic>;
+      } else {
+        throw const AuthApiException('A API devolveu uma lista inválida.');
+      }
+      for (final item in page) {
+        if (item is! Map<String, dynamic>) {
+          throw const AuthApiException('A API devolveu uma lista inválida.');
+        }
+        items.add(item);
+      }
+
+      if (decoded is! Map<String, dynamic> ||
+          decoded['next'] == null ||
+          decoded['next'] == '') {
+        return items;
+      }
+      final next = decoded['next'];
+      if (next is! String) {
+        throw const AuthApiException('A API devolveu uma paginação inválida.');
+      }
+      final nextUri = uri.resolve(next);
+      if (nextUri.scheme != _baseUri.scheme ||
+          nextUri.host != _baseUri.host ||
+          nextUri.port != _baseUri.port ||
+          !nextUri.path.startsWith(_baseUri.path)) {
+        throw const AuthApiException('A API devolveu uma paginação inválida.');
+      }
+      uri = nextUri;
+    }
+  }
 
   Future<List<ColaboradorTrabalho>> listarTrabalhos() async {
     final items = <Map<String, dynamic>>[];
@@ -529,10 +605,14 @@ class ColaboradorApi {
       }
       throw AuthApiException(
         'A API recusou o pedido (${response.statusCode}).',
+        statusCode: response.statusCode,
       );
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw AuthApiException(_errorMessage(decoded, response.statusCode));
+      throw AuthApiException(
+        _errorMessage(decoded, response.statusCode),
+        statusCode: response.statusCode,
+      );
     }
     return decoded;
   }

@@ -92,8 +92,9 @@ class _NotasColaboradorPageState extends State<NotasColaboradorPage> {
           ],
         ),
       ),
-      bottomNavigationBar: const NavegacaoInferiorColaborador(
+      bottomNavigationBar: NavegacaoInferiorColaborador(
         secaoAtual: ColaboradorSecao.notas,
+        api: _api,
       ),
     );
   }

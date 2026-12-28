@@ -231,8 +231,9 @@ class _DetalheTrabalhoColaboradorPageState
           ],
         ),
       ),
-      bottomNavigationBar: const NavegacaoInferiorColaborador(
+      bottomNavigationBar: NavegacaoInferiorColaborador(
         secaoAtual: ColaboradorSecao.trabalhos,
+        api: _api,
       ),
     );
   }
