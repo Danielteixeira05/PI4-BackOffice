@@ -141,6 +141,59 @@ def staff_work_queryset(user):
     return queryset.none()
 
 
+def eligible_work_collaborator_ids(work):
+    collaborators = Colaborador.objects.filter(
+        ativo=True,
+        utilizador__ativo=True,
+    )
+    if work.estado in COLLABORATOR_HIDDEN_WORK_STATES:
+        collaborators = collaborators.filter(
+            permissoes__codigo=GERIR_TRABALHOS
+        )
+    return list(
+        collaborators.order_by()
+        .values_list("utilizador_id", flat=True)
+        .distinct()
+    )
+
+
+def notify_work_available(work, now=None):
+    now = now or timezone.now()
+    for user_id in eligible_work_collaborator_ids(work):
+        Notificacao.objects.create(
+            utilizador_id=user_id,
+            trabalho=work,
+            tipo="trabalho_disponivel",
+            titulo="Novo trabalho disponível",
+            conteudo=f"O trabalho #{work.pk} está disponível para execução.",
+            criada_em=now,
+        )
+
+
+def notify_stage_available(work, stage, now=None):
+    if not stage.ativa or stage.estado != "pendente":
+        return
+    if RegistoEtapa.objects.filter(
+        etapa_trabalho=stage,
+        data_fim__isnull=True,
+    ).exists():
+        return
+
+    now = now or timezone.now()
+    for user_id in eligible_work_collaborator_ids(work):
+        Notificacao.objects.create(
+            utilizador_id=user_id,
+            trabalho=work,
+            tipo="etapa_disponivel",
+            titulo=f"Nova etapa disponível: {stage.nome}",
+            conteudo=(
+                f'A etapa "{stage.nome}" do trabalho #{work.pk} '
+                "está disponível para ser assumida."
+            ),
+            criada_em=now,
+        )
+
+
 class TokenObtainView(generics.GenericAPIView):
     permission_classes = (AllowAny,)
     serializer_class = TokenObtainSerializer
@@ -972,7 +1025,7 @@ class TemplateEtapaListCreateView(generics.ListCreateAPIView):
                 ativa=True,
             )
             now = timezone.now()
-            open_work_ids = list(
+            open_works = list(
                 Trabalho.objects.select_for_update()
                 .filter(tipo_trabalho=work_type)
                 .exclude(
@@ -983,15 +1036,15 @@ class TemplateEtapaListCreateView(generics.ListCreateAPIView):
                         "Entregue",
                     )
                 )
-                .values_list("pk", flat=True)
+                .select_related("tipo_trabalho")
             )
-            for work_id in open_work_ids:
+            for work in open_works:
                 EtapaTrabalho.objects.filter(
-                    trabalho_id=work_id,
+                    trabalho=work,
                     ordem__gte=template.ordem,
                 ).update(ordem=F("ordem") + 1, atualizada_em=now)
-                EtapaTrabalho.objects.create(
-                    trabalho_id=work_id,
+                stage = EtapaTrabalho.objects.create(
+                    trabalho=work,
                     template_etapa=template,
                     nome=template.nome_etapa,
                     ordem=template.ordem,
@@ -1000,6 +1053,7 @@ class TemplateEtapaListCreateView(generics.ListCreateAPIView):
                     criada_em=now,
                     atualizada_em=now,
                 )
+                notify_stage_available(work, stage, now)
 
 
 class TemplateEtapaUpdateView(generics.UpdateAPIView):
@@ -1022,6 +1076,7 @@ class TemplateEtapaUpdateView(generics.UpdateAPIView):
 
     def perform_update(self, serializer):
         template = serializer.instance
+        was_active = template.ativa
         old_order = template.ordem
         new_order = serializer.validated_data.get("ordem", old_order)
         now = timezone.now()
@@ -1071,6 +1126,19 @@ class TemplateEtapaUpdateView(generics.UpdateAPIView):
                 template_etapa=updated_template,
                 trabalho_id__in=open_work_ids,
             ).update(**stage_updates)
+        if not was_active and updated_template.ativa:
+            available_stages = (
+                EtapaTrabalho.objects.filter(
+                    template_etapa=updated_template,
+                    trabalho_id__in=open_work_ids,
+                    ativa=True,
+                    estado="pendente",
+                )
+                .select_related("trabalho")
+                .order_by("trabalho_id", "pk")
+            )
+            for stage in available_stages:
+                notify_stage_available(stage.trabalho, stage, now)
 
 
 class TrabalhoViewSet(viewsets.ReadOnlyModelViewSet):
@@ -1238,6 +1306,7 @@ class TrabalhoReabrirView(APIView):
                 },
                 data_hora=now,
             )
+            notify_work_available(work, now)
 
         return Response(
             {
@@ -1920,13 +1989,26 @@ class TrabalhoExecucaoEtapaView(APIView):
         stage.estado = "em_progresso"
         stage.atualizada_em = now
         stage.save(update_fields=("estado", "atualizada_em"))
-        RegistoEtapa.objects.create(
+        assignment = RegistoEtapa.objects.create(
             etapa_trabalho=stage,
             colaborador=collaborator,
             nome_etapa_snapshot=stage.nome,
             resultado="encaminhado",
             data_inicio=now,
         )
+        if action in ("atribuir", "assumir", "atribuir_seguinte"):
+            Notificacao.objects.create(
+                utilizador_id=collaborator.utilizador_id,
+                trabalho=work,
+                registo_etapa=assignment,
+                tipo="etapa_atribuida",
+                titulo=f"Nova etapa atribuída: {stage.nome}",
+                conteudo=(
+                    f'A etapa "{stage.nome}" foi atribuída a si '
+                    f"no trabalho #{work.pk}."
+                ),
+                criada_em=now,
+            )
         work.estado = "em_progresso"
         work.justificacao_standby = None
         work.data_finalizacao = None
@@ -1950,6 +2032,7 @@ class TrabalhoExecucaoEtapaView(APIView):
         )
 
     def ensure_template_stages(self, work, stages, now):
+        created_stages = []
         used_template_ids = {
             stage.template_etapa_id
             for stage in stages
@@ -1966,18 +2049,19 @@ class TrabalhoExecucaoEtapaView(APIView):
         )
         for template in templates:
             next_order += 1
-            stages.append(
-                EtapaTrabalho.objects.create(
-                    trabalho=work,
-                    template_etapa=template,
-                    nome=template.nome_etapa,
-                    ordem=next_order,
-                    estado="pendente",
-                    ativa=True,
-                    criada_em=now,
-                    atualizada_em=now,
-                )
+            stage = EtapaTrabalho.objects.create(
+                trabalho=work,
+                template_etapa=template,
+                nome=template.nome_etapa,
+                ordem=next_order,
+                estado="pendente",
+                ativa=True,
+                criada_em=now,
+                atualizada_em=now,
             )
+            stages.append(stage)
+            created_stages.append(stage)
+        return created_stages
 
     def sync_work_state(self, work, stages, now, standby_justification=None):
         active_stages = [stage for stage in stages if stage.ativa]
@@ -2044,7 +2128,7 @@ class TrabalhoExecucaoEtapaView(APIView):
                 .order_by("ordem", "pk")
             )
             now = timezone.now()
-            self.ensure_template_stages(work, stages, now)
+            newly_created_stages = self.ensure_template_stages(work, stages, now)
             stage = None
             if action in ("atribuir", "assumir") and data.get("etapa_nome"):
                 if not user_has_permission(request.user, GERIR_TRABALHOS):
@@ -2127,6 +2211,8 @@ class TrabalhoExecucaoEtapaView(APIView):
                         raise PermissionDenied("Só um colaborador pode assumir uma etapa.")
                     collaborator = self.get_collaborator(request.user.pk)
                 self.assign_stage(work, stage, collaborator, request, now, action)
+                for available_stage in newly_created_stages:
+                    notify_stage_available(work, available_stage, now)
                 return Response({"detail": "Etapa atribuída com sucesso."})
 
             if stage.estado not in ("em_progresso", "standby"):
@@ -2166,6 +2252,8 @@ class TrabalhoExecucaoEtapaView(APIView):
                     now,
                     {"justificacao": data["justificacao"].strip()},
                 )
+                for available_stage in newly_created_stages:
+                    notify_stage_available(work, available_stage, now)
                 return Response({"detail": "Etapa colocada em standby."})
 
             if action == "retomar":
@@ -2184,6 +2272,8 @@ class TrabalhoExecucaoEtapaView(APIView):
                     action,
                     previous_state=previous_state,
                 )
+                for available_stage in newly_created_stages:
+                    notify_stage_available(work, available_stage, now)
                 return Response({"detail": "Etapa retomada."})
 
             if action == "cancelar":
@@ -2196,6 +2286,9 @@ class TrabalhoExecucaoEtapaView(APIView):
                 stage.save(update_fields=("estado", "atualizada_em"))
                 self.sync_work_state(work, stages, now)
                 self.record_audit(request, work, stage, action, previous_state, now)
+                notify_stage_available(work, stage, now)
+                for available_stage in newly_created_stages:
+                    notify_stage_available(work, available_stage, now)
                 return Response({"detail": "Etapa reaberta para ser assumida."})
 
             if action == "concluir":
@@ -2260,6 +2353,8 @@ class TrabalhoExecucaoEtapaView(APIView):
                         ),
                     },
                 )
+                for available_stage in newly_created_stages:
+                    notify_stage_available(work, available_stage, now)
                 return Response({"detail": "Etapa concluída."})
 
             raise ValidationError({"acao": "Ação de etapa desconhecida."})
@@ -2463,14 +2558,19 @@ class TrabalhoCreateView(generics.CreateAPIView):
                         ],
                     )
                     work_id, order_id, work_type_id = cursor.fetchone()
+                work = Trabalho.objects.get(pk=work_id)
                 if data.get("ficheiros"):
-                    work = Trabalho.objects.get(pk=work_id)
                     self._store_uploaded_files(
                         request,
                         work,
                         data,
                         saved_file_keys,
                     )
+                notify_work_available(work)
+                for stage in EtapaTrabalho.objects.filter(
+                    trabalho=work
+                ).order_by("ordem", "pk"):
+                    notify_stage_available(work, stage)
 
             return Response(
                 {
@@ -2540,10 +2640,11 @@ class TrabalhoCreateView(generics.CreateAPIView):
                 atualizado_em=now,
             )
 
+            available_stages = []
             for template in TemplateEtapa.objects.filter(
                 tipo_trabalho=work_type
             ).order_by("ordem", "pk"):
-                EtapaTrabalho.objects.create(
+                stage = EtapaTrabalho.objects.create(
                     trabalho=trabalho,
                     template_etapa=template,
                     nome=template.nome_etapa,
@@ -2553,6 +2654,7 @@ class TrabalhoCreateView(generics.CreateAPIView):
                     criada_em=now,
                     atualizada_em=now,
                 )
+                available_stages.append(stage)
 
             for material_name in material_names:
                 material, _ = Material.objects.get_or_create(
@@ -2571,6 +2673,9 @@ class TrabalhoCreateView(generics.CreateAPIView):
                 )
 
             self._store_uploaded_files(request, trabalho, data, saved_file_keys)
+            notify_work_available(trabalho, now)
+            for stage in available_stages:
+                notify_stage_available(trabalho, stage, now)
 
         return Response(
             {
@@ -2711,6 +2816,7 @@ class EncomendaRececaoAcceptView(APIView):
             work.atualizado_em = now
             work.save(update_fields=("estado", "atualizado_em"))
 
+            available_stages = []
             used_template_ids = EtapaTrabalho.objects.filter(
                 trabalho=work,
                 template_etapa__isnull=False,
@@ -2720,7 +2826,7 @@ class EncomendaRececaoAcceptView(APIView):
                 ativa=True,
             ).exclude(pk__in=used_template_ids).order_by("ordem", "pk")
             for template in templates:
-                EtapaTrabalho.objects.create(
+                stage = EtapaTrabalho.objects.create(
                     trabalho=work,
                     template_etapa=template,
                     nome=template.nome_etapa,
@@ -2730,6 +2836,11 @@ class EncomendaRececaoAcceptView(APIView):
                     criada_em=now,
                     atualizada_em=now,
                 )
+                available_stages.append(stage)
+
+            notify_work_available(work, now)
+            for stage in available_stages:
+                notify_stage_available(work, stage, now)
 
             if order.cliente.utilizador_id:
                 Notificacao.objects.create(

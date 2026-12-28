@@ -1430,6 +1430,23 @@ class WorkAccessApiTests(TransactionTestCase):
                 trabalho=self.completed_work,
             ).exists()
         )
+        stage_notifications = Notificacao.objects.filter(
+            tipo="etapa_disponivel",
+            trabalho__in=(self.client_work, self.other_client_work, self.review_work),
+        )
+        self.assertEqual(stage_notifications.count(), 2)
+        self.assertEqual(
+            set(stage_notifications.values_list("trabalho_id", flat=True)),
+            {self.client_work.pk, self.other_client_work.pk},
+        )
+
+        update_response = self.api.patch(
+            f"/api/v1/etapas-template/{template.pk}/",
+            {"nome_etapa": "Polimento atualizado"},
+            format="json",
+        )
+        self.assertEqual(update_response.status_code, 200)
+        self.assertEqual(stage_notifications.count(), 2)
 
     def test_new_work_receives_the_configured_stage_templates(self):
         self.create_template_stage("Moldagem", 1)
@@ -1450,6 +1467,84 @@ class WorkAccessApiTests(TransactionTestCase):
         self.assertEqual(stage.nome, "Moldagem")
         self.assertEqual(stage.estado, "pendente")
         self.assertTrue(stage.ativa)
+        self.assertEqual(
+            set(
+                Notificacao.objects.filter(trabalho_id=response.data["id"]).values_list(
+                    "utilizador_id", "tipo"
+                )
+            ),
+            {
+                (self.collaborator.pk, "trabalho_disponivel"),
+                (self.collaborator.pk, "etapa_disponivel"),
+            },
+        )
+        self.api.force_authenticate(user=self.admin)
+        assignment_response = self.api.post(
+            f"/api/v1/trabalhos/{response.data['id']}/execucao/etapa/",
+            {
+                "acao": "atribuir",
+                "etapa_id": stage.pk,
+                "colaborador_id": self.collaborator.pk,
+            },
+            format="json",
+        )
+        self.assertEqual(assignment_response.status_code, 200)
+        self.assertEqual(
+            Notificacao.objects.filter(
+                trabalho_id=response.data["id"],
+                tipo="etapa_disponivel",
+            ).count(),
+            1,
+        )
+
+    def test_manage_work_permission_allows_notifications_for_hidden_work(self):
+        PermissaoColaborador.objects.create(
+            colaborador_id=self.collaborator.pk,
+            codigo=PermissaoColaborador.Codigo.GERIR_TRABALHOS,
+            concedida_por=self.admin,
+        )
+        self.api.force_authenticate(user=self.admin)
+
+        response = self.api.post(
+            f"/api/v1/tipos-trabalho/{self.work_type.pk}/etapas/",
+            {"nome_etapa": "Etapa de pedido pendente"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        notification = Notificacao.objects.get(
+            trabalho=self.review_work,
+            tipo="etapa_disponivel",
+        )
+        self.assertEqual(notification.utilizador, self.collaborator)
+
+    def test_activating_template_notifies_newly_available_stage(self):
+        template = self.create_template_stage("Polimento inativo", 1, active=False)
+        stage = self.create_work_stage(
+            self.client_work,
+            template,
+            template.nome_etapa,
+            1,
+            state="pendente",
+            active=False,
+        )
+        self.api.force_authenticate(user=self.admin)
+
+        response = self.api.patch(
+            f"/api/v1/etapas-template/{template.pk}/",
+            {"ativa": True},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        stage.refresh_from_db()
+        self.assertTrue(stage.ativa)
+        notifications = Notificacao.objects.filter(
+            trabalho=self.client_work,
+            tipo="etapa_disponivel",
+        )
+        self.assertEqual(notifications.count(), 1)
+        self.assertEqual(notifications.get().utilizador, self.collaborator)
 
     def test_staff_can_read_execution_and_administrator_can_assign_stage(self):
         template = self.create_template_stage("Acabamento", 1)
@@ -1558,6 +1653,267 @@ class WorkAccessApiTests(TransactionTestCase):
             RegistoEtapa.objects.get(etapa_trabalho=stage).colaborador_id,
             self.collaborator.pk,
         )
+
+    def test_stage_assignment_notifies_only_the_assigned_collaborator(self):
+        stage = self.create_work_stage(
+            self.client_work,
+            self.create_template_stage("Polimento", 1),
+            "Polimento",
+            1,
+            state="pendente",
+        )
+        other_user = self.create_user("outro-colaborador@example.com")
+        Colaborador.objects.create(
+            utilizador=other_user,
+            nome="Outro colaborador",
+            ativo=True,
+        )
+        self.api.force_authenticate(user=self.admin)
+
+        response = self.api.post(
+            f"/api/v1/trabalhos/{self.client_work.pk}/execucao/etapa/",
+            {
+                "acao": "atribuir",
+                "etapa_id": stage.pk,
+                "colaborador_id": other_user.pk,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        notification = Notificacao.objects.get(trabalho=self.client_work)
+        assignment = RegistoEtapa.objects.get(etapa_trabalho=stage)
+        self.assertEqual(notification.utilizador, other_user)
+        self.assertEqual(notification.registo_etapa, assignment)
+        self.assertEqual(notification.titulo, "Nova etapa atribuída: Polimento")
+        self.assertIn(str(self.client_work.pk), notification.conteudo)
+        self.assertIn(stage.nome, notification.conteudo)
+        self.assertFalse(
+            Notificacao.objects.filter(
+                trabalho=self.client_work,
+                tipo="etapa_disponivel",
+            ).exists()
+        )
+
+        self.api.force_authenticate(user=self.collaborator)
+        response = self.api.get("/api/v1/notificacoes/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, [])
+
+        self.api.force_authenticate(user=other_user)
+        response = self.api.get("/api/v1/notificacoes/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item["id"] for item in response.data], [notification.pk])
+
+    def test_reassignment_notifies_new_responsible_only(self):
+        stage = self.create_work_stage(
+            self.client_work,
+            self.create_template_stage("Acabamento", 1),
+            "Acabamento",
+            1,
+            state="pendente",
+        )
+        new_user = self.create_user("novo-responsavel@example.com")
+        Colaborador.objects.create(utilizador=new_user, nome="Novo responsável", ativo=True)
+        url = f"/api/v1/trabalhos/{self.client_work.pk}/execucao/etapa/"
+        self.api.force_authenticate(user=self.admin)
+
+        first_response = self.api.post(
+            url,
+            {
+                "acao": "atribuir",
+                "etapa_id": stage.pk,
+                "colaborador_id": self.collaborator.pk,
+            },
+            format="json",
+        )
+        self.assertEqual(first_response.status_code, 200)
+        first_notification = Notificacao.objects.get(
+            trabalho=self.client_work,
+            tipo="etapa_atribuida",
+        )
+        self.assertEqual(first_notification.utilizador, self.collaborator)
+
+        cancel_response = self.api.post(
+            url,
+            {"acao": "cancelar", "etapa_id": stage.pk},
+            format="json",
+        )
+        self.assertEqual(cancel_response.status_code, 200)
+        self.assertEqual(
+            Notificacao.objects.filter(
+                trabalho=self.client_work,
+                tipo="etapa_disponivel",
+            ).count(),
+            2,
+        )
+        self.assertEqual(
+            Notificacao.objects.filter(
+                trabalho=self.client_work,
+                tipo="etapa_atribuida",
+            ).count(),
+            1,
+        )
+
+        reassign_response = self.api.post(
+            url,
+            {
+                "acao": "atribuir",
+                "etapa_id": stage.pk,
+                "colaborador_id": new_user.pk,
+            },
+            format="json",
+        )
+        self.assertEqual(reassign_response.status_code, 200)
+        notifications = Notificacao.objects.filter(
+            trabalho=self.client_work,
+            tipo="etapa_atribuida",
+        ).order_by("pk")
+        self.assertEqual(notifications.count(), 2)
+        self.assertEqual(notifications[0].utilizador, self.collaborator)
+        self.assertEqual(notifications[1].utilizador, new_user)
+
+    def test_removing_stage_responsible_does_not_create_notification(self):
+        stage = self.create_work_stage(
+            self.client_work,
+            self.create_template_stage("Montagem", 1),
+            "Montagem",
+            1,
+            state="pendente",
+        )
+        url = f"/api/v1/trabalhos/{self.client_work.pk}/execucao/etapa/"
+        self.api.force_authenticate(user=self.admin)
+        assign_response = self.api.post(
+            url,
+            {
+                "acao": "atribuir",
+                "etapa_id": stage.pk,
+                "colaborador_id": self.collaborator.pk,
+            },
+            format="json",
+        )
+        self.assertEqual(assign_response.status_code, 200)
+        notification_count = Notificacao.objects.count()
+
+        cancel_response = self.api.post(
+            url,
+            {"acao": "cancelar", "etapa_id": stage.pk},
+            format="json",
+        )
+
+        self.assertEqual(cancel_response.status_code, 200)
+        self.assertEqual(
+            Notificacao.objects.filter(tipo="etapa_atribuida").count(),
+            notification_count,
+        )
+        self.assertEqual(
+            Notificacao.objects.filter(
+                trabalho=self.client_work,
+                tipo="etapa_disponivel",
+            ).count(),
+            1,
+        )
+
+    def test_stage_updates_without_responsible_change_do_not_notify_again(self):
+        stage = self.create_work_stage(
+            self.client_work,
+            self.create_template_stage("Ajuste", 1),
+            "Ajuste",
+            1,
+            state="pendente",
+        )
+        url = f"/api/v1/trabalhos/{self.client_work.pk}/execucao/etapa/"
+        self.api.force_authenticate(user=self.admin)
+        assign_response = self.api.post(
+            url,
+            {
+                "acao": "atribuir",
+                "etapa_id": stage.pk,
+                "colaborador_id": self.collaborator.pk,
+            },
+            format="json",
+        )
+        self.assertEqual(assign_response.status_code, 200)
+        notification_count = Notificacao.objects.count()
+
+        self.api.force_authenticate(user=self.collaborator)
+        standby_response = self.api.post(
+            url,
+            {
+                "acao": "standby",
+                "etapa_id": stage.pk,
+                "justificacao": "A aguardar material",
+            },
+            format="json",
+        )
+        self.assertEqual(standby_response.status_code, 200)
+        resume_response = self.api.post(
+            url,
+            {"acao": "retomar", "etapa_id": stage.pk},
+            format="json",
+        )
+
+        self.assertEqual(resume_response.status_code, 200)
+        self.assertEqual(Notificacao.objects.count(), notification_count)
+
+    def test_failed_stage_assignment_does_not_create_notification(self):
+        stage = self.create_work_stage(
+            self.client_work,
+            self.create_template_stage("Esmalte", 1),
+            "Esmalte",
+            1,
+            state="pendente",
+        )
+        self.api.force_authenticate(user=self.admin)
+
+        response = self.api.post(
+            f"/api/v1/trabalhos/{self.client_work.pk}/execucao/etapa/",
+            {
+                "acao": "atribuir",
+                "etapa_id": stage.pk,
+                "colaborador_id": 999999,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(Notificacao.objects.filter(trabalho=self.client_work).exists())
+        self.assertFalse(RegistoEtapa.objects.filter(etapa_trabalho=stage).exists())
+
+    def test_notification_failure_rolls_back_stage_assignment(self):
+        stage = self.create_work_stage(
+            self.client_work,
+            self.create_template_stage("Acabamento final", 1),
+            "Acabamento final",
+            1,
+            state="pendente",
+        )
+        self.api.force_authenticate(user=self.admin)
+
+        with patch(
+            "core.api.views.Notificacao.objects.create",
+            side_effect=RuntimeError("notification unavailable"),
+        ):
+            with self.assertRaises(RuntimeError):
+                self.api.post(
+                    f"/api/v1/trabalhos/{self.client_work.pk}/execucao/etapa/",
+                    {
+                        "acao": "atribuir",
+                        "etapa_id": stage.pk,
+                        "colaborador_id": self.collaborator.pk,
+                    },
+                    format="json",
+                )
+
+        stage.refresh_from_db()
+        self.assertEqual(stage.estado, "pendente")
+        self.assertFalse(RegistoEtapa.objects.filter(etapa_trabalho=stage).exists())
+        self.assertFalse(Notificacao.objects.filter(trabalho=self.client_work).exists())
+
+    def test_collaborator_requires_user_as_its_primary_key(self):
+        user_field = Colaborador._meta.get_field("utilizador")
+        self.assertTrue(user_field.primary_key)
+        self.assertFalse(user_field.null)
 
     def test_only_one_work_stage_can_be_active_at_a_time(self):
         active_template = self.create_template_stage("Planeamento", 1)
@@ -3374,6 +3730,18 @@ class WorkAccessApiTests(TransactionTestCase):
 
     def test_reception_acceptance_starts_the_pending_client_work(self):
         self.create_template_stage("Acabamento", 1)
+        inactive_user = self.create_user("colaborador-inativo@example.com")
+        other_collaborator_user = self.create_user("outro-colaborador-ativo@example.com")
+        Colaborador.objects.create(
+            utilizador=inactive_user,
+            nome="Colaborador inativo",
+            ativo=False,
+        )
+        Colaborador.objects.create(
+            utilizador=other_collaborator_user,
+            nome="Outro colaborador ativo",
+            ativo=True,
+        )
         self.api.force_authenticate(user=self.client_one.utilizador)
         create_response = self.api.post(
             "/api/v1/cliente/pedidos/",
@@ -3387,6 +3755,12 @@ class WorkAccessApiTests(TransactionTestCase):
         self.assertEqual(create_response.status_code, 201)
         order = Encomenda.objects.get(pk=create_response.data["encomenda_id"])
         work = Trabalho.objects.get(pk=create_response.data["trabalho_id"])
+        self.assertFalse(
+            Notificacao.objects.filter(
+                trabalho=work,
+                tipo__in=("trabalho_disponivel", "etapa_disponivel"),
+            ).exists()
+        )
 
         self.api.force_authenticate(user=self.admin)
         accept_response = self.api.post(
@@ -3411,6 +3785,32 @@ class WorkAccessApiTests(TransactionTestCase):
             ).exists()
         )
         self.assertEqual(
+            set(
+                Notificacao.objects.filter(
+                    trabalho=work,
+                    tipo="trabalho_disponivel",
+                ).values_list("utilizador_id", flat=True)
+            ),
+            {self.collaborator.pk, other_collaborator_user.pk},
+        )
+        self.assertEqual(
+            set(
+                Notificacao.objects.filter(
+                    trabalho=work,
+                    tipo="etapa_disponivel",
+                ).values_list("utilizador_id", flat=True)
+            ),
+            {self.collaborator.pk, other_collaborator_user.pk},
+        )
+        self.assertFalse(
+            Notificacao.objects.filter(
+                trabalho=work,
+                utilizador__in=(self.admin, self.client_one.utilizador, inactive_user),
+                tipo__in=("trabalho_disponivel", "etapa_disponivel"),
+            )
+            .exists()
+        )
+        self.assertEqual(
             self.api.post(
                 f"/api/v1/encomendas/rececao/{order.pk}/aceitar/"
             ).status_code,
@@ -3422,6 +3822,43 @@ class WorkAccessApiTests(TransactionTestCase):
             work.pk,
             {item["id"] for item in collaborator_works.data},
         )
+
+    def test_failed_work_acceptance_rolls_back_availability_notifications(self):
+        self.create_template_stage("Acabamento", 1)
+        self.api.force_authenticate(user=self.client_one.utilizador)
+        create_response = self.api.post(
+            "/api/v1/cliente/pedidos/",
+            {
+                "paciente_nome": "Pedido com falha de aceitação",
+                "tipo_trabalho_id": self.work_type.pk,
+                "natureza": "Prótese fixa",
+            },
+            format="json",
+        )
+        self.assertEqual(create_response.status_code, 201)
+        order = Encomenda.objects.get(pk=create_response.data["encomenda_id"])
+        work = Trabalho.objects.get(pk=create_response.data["trabalho_id"])
+        self.api.force_authenticate(user=self.admin)
+
+        with patch(
+            "core.api.views.Notificacao.objects.create",
+            side_effect=RuntimeError("notification unavailable"),
+        ):
+            with self.assertRaises(RuntimeError):
+                self.api.post(f"/api/v1/encomendas/rececao/{order.pk}/aceitar/")
+
+        order.refresh_from_db()
+        work.refresh_from_db()
+        self.assertEqual(order.estado, "pendente")
+        self.assertIsNone(order.data_aceitacao)
+        self.assertEqual(work.estado, "pendente")
+        self.assertFalse(
+            Notificacao.objects.filter(
+                trabalho=work,
+                tipo__in=("trabalho_disponivel", "etapa_disponivel"),
+            ).exists()
+        )
+        self.assertFalse(EtapaTrabalho.objects.filter(trabalho=work).exists())
 
     def test_client_and_admin_can_exchange_scoped_messages(self):
         self.api.force_authenticate(user=self.client_one.utilizador)
